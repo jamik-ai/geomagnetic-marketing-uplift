@@ -1,0 +1,25 @@
+source,outcome,spec,lags,n,storm_days,b0_pct,b0_se,cum_pct,cum_se,p_perm
+X5,ln_receipts,(1) calendar+trend,0,117,12,0.643,1.634,0.643,1.634,
+X5,ln_receipts,(1) calendar+trend,3,117,12,0.408,1.329,7.336,6.929,
+X5,ln_receipts,(2) +weather,0,117,12,-0.374,1.98,-0.374,1.98,
+X5,ln_receipts,(2) +weather,3,117,12,0.176,1.882,6.831,8.767,0.442
+X5,ln_mean_check,(1) calendar+trend,0,117,12,-1.652,1.381,-1.652,1.381,
+X5,ln_mean_check,(1) calendar+trend,3,117,12,-1.623,1.356,3.368,5.117,
+X5,ln_mean_check,(2) +weather,0,117,12,-3.168,1.376,-3.168,1.376,
+X5,ln_mean_check,(2) +weather,3,117,12,-2.518,1.208,0.235,5.498,0.973
+X5,ln_clients,(1) calendar+trend,0,117,12,0.593,1.656,0.593,1.656,
+X5,ln_clients,(1) calendar+trend,3,117,12,0.327,1.345,6.709,6.403,
+X5,ln_clients,(2) +weather,0,117,12,-0.318,1.993,-0.318,1.993,
+X5,ln_clients,(2) +weather,3,117,12,0.128,1.879,6.283,8.196,0.462
+Kion,ln_views,(1) calendar+trend,0,163,22,2.725,3.249,2.725,3.249,
+Kion,ln_views,(1) calendar+trend,3,163,22,1.957,3.153,0.298,7.791,
+Kion,ln_views,(2) +weather,0,163,22,4.03,2.776,4.03,2.776,
+Kion,ln_views,(2) +weather,3,163,22,3.463,2.742,2.633,7.498,0.775
+Kion,ln_hours,(1) calendar+trend,0,163,22,10.312,6.054,10.312,6.054,
+Kion,ln_hours,(1) calendar+trend,3,163,22,9.733,5.705,25.545,16.239,
+Kion,ln_hours,(2) +weather,0,163,22,9.58,5.322,9.58,5.322,
+Kion,ln_hours,(2) +weather,3,163,22,9.689,5.335,25.689,15.562,0.057
+Kion,ln_users,(1) calendar+trend,0,163,22,3.738,3.841,3.738,3.841,
+Kion,ln_users,(1) calendar+trend,3,163,22,2.947,3.742,2.728,9.374,
+Kion,ln_users,(2) +weather,0,163,22,5.004,3.317,5.004,3.317,
+Kion,ln_users,(2) +weather,3,163,22,4.429,3.318,5.004,9.042,0.615

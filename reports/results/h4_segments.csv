@@ -1,0 +1,7 @@
+outcome,segment,beta_pct,se_pct,wald_p_equal
+ln_receipts,S1 (малый чек),0.689,1.843,0.012
+ln_receipts,S2 (средний чек),-1.045,5.878,0.012
+ln_receipts,S3 (крупный чек),-3.173,2.265,0.012
+ln_mean_check,S1 (малый чек),-2.202,1.623,0.868
+ln_mean_check,S2 (средний чек),-2.884,1.9,0.868
+ln_mean_check,S3 (крупный чек),-2.515,1.524,0.868
