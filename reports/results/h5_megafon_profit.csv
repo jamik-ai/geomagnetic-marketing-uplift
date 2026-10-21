@@ -1,0 +1,4 @@
+dataset,best,c_over_ate,c_over_m,opt_phi,mass,targeted,gain,lo,hi
+megafon,T-learner,0.25,0.01238,0.64,0.03714,0.07884,0.0417,0.04066,0.043
+megafon,T-learner,0.5,0.02476,0.64,0.02476,0.07092,0.04616,0.04471,0.04746
+megafon,T-learner,1.0,0.04952,0.54,0.0,0.05628,0.05628,0.05483,0.05743
