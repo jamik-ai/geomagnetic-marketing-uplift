@@ -1,2 +1,22 @@
-data/raw/
+# Данные никогда не коммитим: всё под data/, кроме описания
+data/*
+!data/README.md
+
+# Python
 __pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Инструменты
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.streamlit/secrets.toml
+.DS_Store
+
+# Результаты повторных прогонов (reports/results — эталон, его коммитим)
+reports/results_repro/
