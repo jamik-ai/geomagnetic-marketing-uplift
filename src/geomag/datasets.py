@@ -1,0 +1,165 @@
+"""Загрузчики подготовленных данных: суточный контекст, ряды X5/Kion/банка, признаки uplift."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .channels import get_channels
+from .config import load_config, window
+from .paths import get_paths
+from .prepare import channel_series
+
+# --------------------------------------------------------------------------- суточные ряды
+
+
+def load_context() -> pd.DataFrame:
+    """Суточный контекст (Kp, погода, календарь) из ``data/processed/context_daily.csv``."""
+    path = get_paths().processed / "context_daily.csv"
+    return pd.read_csv(path, index_col=0, parse_dates=True)
+
+
+def load_forecasts() -> pd.DataFrame:
+    """Длинная таблица прогнозов NOAA из ``data/processed/noaa_forecast_long.csv``."""
+    path = get_paths().processed / "noaa_forecast_long.csv"
+    return pd.read_csv(path, parse_dates=["issue", "target"])
+
+
+def load_wikipedia() -> pd.DataFrame:
+    """Суточные просмотры статей русской Википедии."""
+    path = get_paths().raw / "wikipedia" / "pageviews_ru.csv"
+    return pd.read_csv(path, index_col=0, parse_dates=True)
+
+
+def load_short_series(cfg: dict | None = None) -> dict[str, pd.DataFrame]:
+    """Суточные ряды X5 и Kion в окнах исследования, объединённые с контекстом."""
+    cfg = cfg or load_config()
+    paths = get_paths()
+    ctx = load_context()
+    x5 = pd.read_csv(paths.processed / "x5_daily.csv", index_col=0, parse_dates=True)
+    kion = pd.read_csv(paths.processed / "kion_daily.csv", index_col=0, parse_dates=True)
+    x5_start, x5_end = window(cfg, "x5")
+    kion_start, kion_end = window(cfg, "kion")
+    return {
+        "X5": x5.loc[x5_start:x5_end].join(ctx),
+        "Kion": kion.loc[kion_start:kion_end].join(ctx),
+    }
+
+
+def bank_dates(cfg: dict | None = None) -> pd.DatetimeIndex:
+    """Календарь банковского окна."""
+    start, end = window(cfg or load_config(), "bank")
+    return pd.date_range(start, end)
+
+
+def load_bank_daily_mcc() -> pd.DataFrame:
+    """Сутки × MCC: число операций и сумма (``data/interim/bank_daily_mcc.parquet``)."""
+    out = pd.read_parquet(get_paths().interim / "bank_daily_mcc.parquet")
+    out["date"] = pd.to_datetime(out["date"])
+    return out
+
+
+def bank_panel(
+    cfg: dict | None = None,
+) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], pd.DataFrame]:
+    """Банковские ряды в окне исследования.
+
+    Возвращает таблицу (дата, MCC), суточные ряды каналов (offline, online, delivery_5814, all)
+    и суточный контекст на календаре банковского окна.
+    """
+    cfg = cfg or load_config()
+    channels = get_channels(cfg)
+    dates = bank_dates(cfg)
+    daily_mcc = load_bank_daily_mcc()
+    series = {
+        "offline": channel_series(daily_mcc, channels.offline, dates),
+        "online": channel_series(daily_mcc, channels.online, dates),
+        "delivery_5814": channel_series(daily_mcc, channels.mixed, dates),
+        "all": channel_series(daily_mcc, daily_mcc.mcc.unique(), dates),
+    }
+    return daily_mcc, series, load_context().reindex(dates)
+
+
+def log_count(n: pd.Series) -> pd.Series:
+    """Логарифм счётчика; нулевые дни считаются пропусками."""
+    return np.log(n.replace(0, np.nan))
+
+
+# --------------------------------------------------------------------------- uplift
+
+
+def x5_uplift_data(path_dir: Path | None = None) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    """Признаки, воздействие и исход эксперимента X5 RetailHero (200 039 клиентов).
+
+    Признаки строятся по истории чеков (``data/interim/x5_receipts.parquet``) и карточке клиента.
+    """
+    paths = get_paths()
+    raw = path_dir or paths.raw / "x5"
+    uplift = pd.read_csv(raw / "uplift_train.csv.gz")
+    clients = pd.read_csv(
+        raw / "clients.csv.gz", parse_dates=["first_issue_date", "first_redeem_date"]
+    )
+    receipts = pd.read_parquet(
+        paths.interim / "x5_receipts.parquet",
+        columns=["client_id", "date", "total", "store", "n_items"],
+    )
+    end = pd.Timestamp(window(load_config(), "x5")[1])
+    g = receipts.groupby("client_id").agg(
+        n_rec=("date", "size"),
+        n_days=("date", "nunique"),
+        spend=("total", "sum"),
+        mean_check=("total", "mean"),
+        last=("date", "max"),
+        first=("date", "min"),
+        n_store=("store", "nunique"),
+        items=("n_items", "mean"),
+    )
+    g["recency"] = (end - g["last"]).dt.days
+    g["span"] = (g["last"] - g["first"]).dt.days
+    weekend = receipts.assign(w=(receipts.date.dt.dayofweek >= 5)).groupby("client_id").w.mean()
+    g["wk_share"] = weekend
+    d = uplift.merge(clients, on="client_id", how="left").merge(
+        g.drop(columns=["last", "first"]), on="client_id", how="left"
+    )
+    d["gender"] = d.gender.map({"F": 0, "M": 1, "U": 2})
+    d["age"] = d.age.where(d.age.between(14, 100))
+    d["tenure"] = (end - d.first_issue_date).dt.days
+    d["redeem_lag"] = (d.first_redeem_date - d.first_issue_date).dt.days
+    d["never_redeemed"] = d.first_redeem_date.isna().astype(int)
+    features = [
+        "age",
+        "gender",
+        "tenure",
+        "redeem_lag",
+        "never_redeemed",
+        "n_rec",
+        "n_days",
+        "spend",
+        "mean_check",
+        "n_store",
+        "items",
+        "recency",
+        "span",
+        "wk_share",
+    ]
+    return d[features], d.treatment_flg.to_numpy(), d.target.to_numpy()
+
+
+def lenta_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    """Эксперимент «Ленты»: признаки, воздействие (группа test), отклик response_att."""
+    d = pd.read_csv(get_paths().raw / "uplift" / "lenta_dataset.csv.gz")
+    t = (d.group == "test").astype(int).to_numpy()
+    y = d.response_att.to_numpy()
+    x = d.drop(columns=["group", "response_att"])
+    for col in x.select_dtypes("object").columns:
+        x[col] = x[col].astype("category")
+    return x, t, y
+
+
+def megafon_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    """Эксперимент МегаФона: 50 анонимных признаков, воздействие, конверсия."""
+    d = pd.read_csv(get_paths().raw / "uplift" / "megafon_dataset.csv.gz")
+    t = (d.treatment_group == "treatment").astype(int).to_numpy()
+    return d.drop(columns=["treatment_group", "conversion"]), t, d.conversion.to_numpy()

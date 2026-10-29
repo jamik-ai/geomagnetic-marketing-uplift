@@ -1,0 +1,108 @@
+# Параметры исследования.
+# Все константы, влияющие на оценки, собраны здесь: окна данных, пороги, каналы MCC,
+# параметры вывода и моделей. Скрипты и библиотека `geomag` читают этот файл и больше
+# нигде эти числа не дублируют.
+
+[storm]
+kp_threshold = 4.0          # «буря»: суточный максимум трёхчасового Kp >= 4
+kp_threshold_g1 = 5.0       # проверка дозы: уровень G1 по шкале NOAA
+
+[windows]                   # включительные границы, ГГГГ-ММ-ДД
+context = ["2018-01-01", "2022-12-31"]   # Kp, погода, календарь, прогнозы
+bank = ["2018-01-01", "2022-08-15"]      # банковские транзакции
+x5 = ["2018-11-22", "2019-03-18"]        # 21.11.2018 исключён: 32 чека (начало выборки)
+kion = ["2021-03-13", "2021-08-22"]      # фактический период MTS Kion
+lockdown = ["2020-03-28", "2020-05-11"]  # нерабочие дни весной 2020
+
+[inference]
+seed = 0
+n_permutations = 9999       # перестановок блоков внутри месяца; p = (1 + #{|b*| >= |b|}) / (B + 1)
+distributed_lags = 3        # накопленный эффект S_t ... S_{t-3}
+weather_controls = ["temp", "precip", "pressure"]
+event_study_leads_lags = [-3, 5]
+placebo_shifts_days = [364, 365, 371]
+mcc_min_transactions = 20000    # порог для MCC-таблицы
+
+[inference.hac_maxlags]
+x5 = 7
+kion = 7
+bank = 14
+
+[inference.spline_df]       # степени свободы естественного кубического сплайна по времени
+x5 = 6
+kion = 12
+
+[weather]
+source = "Open-Meteo archive API"
+[weather.variables]         # короткое имя = поле Open-Meteo
+temp = "temperature_2m_mean"
+precip = "precipitation_sum"
+pressure = "pressure_msl_mean"
+cloud = "cloud_cover_mean"
+wind = "wind_speed_10m_max"
+[weather.cities]            # широта, долгота; погода = среднее по городам
+moscow = [55.75, 37.62]
+novosibirsk = [55.03, 82.92]
+ekb = [56.84, 60.61]
+kazan = [55.79, 49.12]
+
+[forecast]                  # архив NOAA SWPC RSGA
+threshold = 30              # «прогноз бури»: P(Active), средние широты, >= 30 %
+sensitivity_thresholds = [20, 30, 40]
+skill_thresholds = [30, 50, 70]
+horizon_days = 1
+attention_quantile = 0.6666666666666666    # верхняя треть остатка просмотров = «высокое внимание»
+
+[wikipedia]
+project = "ru.wikipedia"
+articles = ["Геомагнитная_буря", "Солнечная_вспышка"]   # вторая — плацебо-статья
+
+# Каналы MCC заданы до оценки и не пересматриваются по результатам.
+[channels]
+offline = [5411, 5499, 5422, 5441, 5451, 5462, 5912, 5541, 4111, 4131, 4112,
+           5331, 5311, 5399, 5200, 5211, 5651, 5691, 5641, 5812]
+online = [5964, 5968, 5815, 5816, 5817, 5818, 4816, 4899, 5734, 7372, 7841, 4814]
+mixed = [5814]              # фастфуд / доставка: отдельно
+online_robustness_exclude = [4814]   # связь: исключается в проверке
+
+[segments.bank]
+food = [5411, 5499, 5422, 5441, 5451, 5462, 5812, 5814]
+travel = [4111, 4121, 4131, 4112, 5541, 4784]
+cash = [6011, 6012]
+n_clusters = 3
+
+[segments.x5]
+n_clusters = 3
+pca_components = 5
+
+[uplift]
+folds = 5
+seed = 0
+
+[uplift.x5]
+dataset = "x5"
+learning = { n_estimators = 250, learning_rate = 0.03, num_leaves = 15, min_child_samples = 200, subsample = 0.8, colsample_bytree = 0.8 }
+bootstrap_qini = 200
+bootstrap_profit = 300
+cost_ratio_c_over_m = [0.005, 0.01, 0.02, 0.03]    # c/m в долях маржи
+
+[uplift.lenta]
+dataset = "lenta"
+learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7, n_jobs = 8 }
+bootstrap_qini = 100
+bootstrap_profit = 100
+cost_ratio_c_over_ate = [0.25, 0.5, 1.0]            # c как доля среднего эффекта рассылки
+
+[uplift.megafon]
+dataset = "megafon"
+learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7, n_jobs = 8 }
+bootstrap_qini = 100
+bootstrap_profit = 100
+cost_ratio_c_over_ate = [0.25, 0.5, 1.0]
+
+[power]                     # симуляция мощности (scripts/16_power_simulation.py)
+n_replications = 2000
+n_permutations = 999
+n_monte_carlo = 20000        # реплик для калибровки p-значений (p_mc)
+effects_pct = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20]
+alpha = 0.05

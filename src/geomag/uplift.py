@@ -1,0 +1,263 @@
+"""Uplift-моделирование на рандомизированных экспериментах.
+
+Эксперимент задаёт воздействие ``T`` (рассылка) и исход ``Y`` (покупка/конверсия). Модели
+оценивают условный эффект ``tau(x) = E[Y(1) - Y(0) | X = x]``; качество ранжирования клиентов по
+``tau`` оценивается на отложенных данных (оценки получены кросс-валидацией, вне обучающей части).
+
+Метрики: коэффициент Qini, ``uplift@k``, инкрементальный прирост ``IG(phi)`` — число дополнительных
+конверсий на клиента при охвате доли ``phi`` лучших клиентов — и инкрементальная прибыль
+``Pi(phi) = m * IG(phi) - c * phi`` в долях маржи ``m``.
+"""
+
+from __future__ import annotations
+
+import warnings
+from collections.abc import Callable, Iterable
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+LEARNERS = ("S-learner", "T-learner", "Class-transform", "X-learner")
+
+
+def lgbm_params(learning: dict[str, Any], seed: int = 0) -> dict[str, Any]:
+    """Параметры LightGBM: из конфигурации плюс фиксированные служебные."""
+    return {**learning, "subsample_freq": 1, "verbose": -1, "random_state": seed}
+
+
+def ate_and_se(t: np.ndarray, y: np.ndarray) -> tuple[float, float]:
+    """Средний эффект рассылки (разность конверсий) и его стандартная ошибка."""
+    ate = y[t == 1].mean() - y[t == 0].mean()
+    se = np.sqrt(y[t == 1].var() / (t == 1).sum() + y[t == 0].var() / (t == 0).sum())
+    return float(ate), float(se)
+
+
+def balance_table(x: pd.DataFrame, t: np.ndarray) -> pd.DataFrame:
+    """Стандартизованные разности средних признаков между группами (проверка рандомизации)."""
+    rows = []
+    for col in x.columns:
+        v = pd.to_numeric(x[col], errors="coerce")
+        if v.notna().sum() == 0 or v.std() == 0:
+            continue
+        rows.append(
+            {"feature": col, "std_diff": float((v[t == 1].mean() - v[t == 0].mean()) / v.std())}
+        )
+    return pd.DataFrame(rows)
+
+
+def out_of_fold_scores(
+    x: pd.DataFrame,
+    t: np.ndarray,
+    y: np.ndarray,
+    params: dict[str, Any],
+    n_splits: int = 5,
+    seed: int = 0,
+    on_fold: Callable[[int], None] | None = None,
+) -> dict[str, np.ndarray]:
+    """Оценки uplift четырёх метаобучателей вне обучающей выборки (стратифицированная CV)."""
+    import lightgbm as lgb  # импорт отложен: тяжёлая зависимость нужна не всем
+    from sklearn.model_selection import StratifiedKFold
+
+    warnings.filterwarnings("ignore")
+    scores = {k: np.zeros(len(x)) for k in LEARNERS}
+    folds = StratifiedKFold(n_splits, shuffle=True, random_state=seed).split(x, t * 2 + y)
+    for fold, (tr, te) in enumerate(folds, start=1):
+        xt, tt, yt, xe = x.iloc[tr], t[tr], y[tr], x.iloc[te]
+        # S-learner: воздействие как признак
+        s = lgb.LGBMClassifier(**params).fit(xt.assign(t=tt), yt)
+        scores["S-learner"][te] = (
+            s.predict_proba(xe.assign(t=1))[:, 1] - s.predict_proba(xe.assign(t=0))[:, 1]
+        )
+        # T-learner: отдельные модели для групп
+        m1 = lgb.LGBMClassifier(**params).fit(xt[tt == 1], yt[tt == 1])
+        m0 = lgb.LGBMClassifier(**params).fit(xt[tt == 0], yt[tt == 0])
+        scores["T-learner"][te] = m1.predict_proba(xe)[:, 1] - m0.predict_proba(xe)[:, 1]
+        # Трансформация класса (Jaskowski–Jaroszewicz)
+        ct = lgb.LGBMClassifier(**params).fit(xt, (tt == yt).astype(int))
+        scores["Class-transform"][te] = 2 * ct.predict_proba(xe)[:, 1] - 1
+        # X-learner (Künzel et al.): имитированные эффекты и взвешивание по доле воздействия
+        p1, p0 = m1.predict_proba(xt)[:, 1], m0.predict_proba(xt)[:, 1]
+        r1 = lgb.LGBMRegressor(**params).fit(xt[tt == 1], yt[tt == 1] - p0[tt == 1])
+        r0 = lgb.LGBMRegressor(**params).fit(xt[tt == 0], p1[tt == 0] - yt[tt == 0])
+        e = tt.mean()
+        scores["X-learner"][te] = e * r0.predict(xe) + (1 - e) * r1.predict(xe)
+        if on_fold:
+            on_fold(fold)
+    return scores
+
+
+def incremental_gain(
+    score: np.ndarray, t: np.ndarray, y: np.ndarray, phi: float, idx: np.ndarray | None = None
+) -> float:
+    """IG(phi): эффект рассылки среди доли ``phi`` лучших по ``score``, умноженный на ``phi``."""
+    idx = np.arange(len(score)) if idx is None else idx
+    s_, t_, y_ = score[idx], t[idx], y[idx]
+    top = np.argsort(-s_)[: int(phi * len(idx))]
+    tt, yy = t_[top], y_[top]
+    return float((yy[tt == 1].mean() - yy[tt == 0].mean()) * phi)
+
+
+def gain_curve(score: np.ndarray, t: np.ndarray, y: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    """IG(phi) на сетке ``grid`` за один проход (кумулятивные суммы по отсортированным клиентам)."""
+    order = np.argsort(-score)
+    tt, yy = t[order].astype(float), y[order].astype(float)
+    n_t, n_c = np.cumsum(tt), np.cumsum(1 - tt)
+    y_t, y_c = np.cumsum(tt * yy), np.cumsum((1 - tt) * yy)
+    out = np.full(len(grid), np.nan)
+    for i, phi in enumerate(grid):
+        k = int(phi * len(score))
+        if k >= 1 and n_t[k - 1] > 0 and n_c[k - 1] > 0:
+            out[i] = (y_t[k - 1] / n_t[k - 1] - y_c[k - 1] / n_c[k - 1]) * phi
+    return out
+
+
+def ranking_table(
+    scores: dict[str, np.ndarray],
+    t: np.ndarray,
+    y: np.ndarray,
+    rng: np.random.Generator,
+    n_boot: int,
+    dataset: str,
+) -> pd.DataFrame:
+    """Качество ранжирования: Qini (с бутстреп-интервалом), AUUC, uplift@30 %, IG(30/50/100 %)."""
+    from sklift.metrics import qini_auc_score, uplift_at_k, uplift_auc_score
+
+    n = len(y)
+    rows = []
+    for name, s in scores.items():
+        boot = []
+        for _ in range(n_boot):
+            ix = rng.integers(0, n, n)
+            boot.append(qini_auc_score(y[ix], s[ix], t[ix]))
+        rows.append(
+            {
+                "dataset": dataset,
+                "model": name,
+                "qini_auc": qini_auc_score(y, s, t),
+                "qini_ci_lo": np.percentile(boot, 2.5),
+                "qini_ci_hi": np.percentile(boot, 97.5),
+                "auuc": uplift_auc_score(y, s, t),
+                "uplift_at_30": uplift_at_k(y, s, t, strategy="overall", k=0.3),
+                "ig_30": incremental_gain(s, t, y, 0.3),
+                "ig_50": incremental_gain(s, t, y, 0.5),
+                "ig_100": incremental_gain(s, t, y, 1.0),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def profit_table(
+    scores: dict[str, np.ndarray],
+    best: str,
+    t: np.ndarray,
+    y: np.ndarray,
+    rng: np.random.Generator,
+    ratios: Iterable[float],
+    n_boot: int,
+    dataset: str,
+    ate: float,
+    phis: np.ndarray | None = None,
+) -> pd.DataFrame:
+    """Прибыль адресной рассылки против массовой при затратах ``c/m`` из ``ratios``.
+
+    Оптимальная доля охвата ``phi*`` максимизирует ``IG(phi) - (c/m) phi`` по точечной оценке;
+    доверительный интервал прироста над массовой рассылкой — бутстреп при фиксированных модели и
+    ``phi*`` (оценки получены вне обучающей выборки; модель и охват выбираются по тем же данным,
+    поэтому интервалы слегка оптимистичны).
+    """
+    phis = np.linspace(0.02, 1, 50) if phis is None else phis
+    n = len(y)
+    rows = []
+    for ratio in ratios:
+        profit = [incremental_gain(scores[best], t, y, p) - ratio * p for p in phis]
+        i = int(np.argmax(profit))
+        mass = ate - ratio
+        gains = []
+        for _ in range(n_boot):
+            ix = rng.integers(0, n, n)
+            ate_b = y[ix][t[ix] == 1].mean() - y[ix][t[ix] == 0].mean()
+            targeted_b = incremental_gain(scores[best], t, y, phis[i], ix) - ratio * phis[i]
+            gains.append(targeted_b - (ate_b - ratio))
+        rows.append(
+            {
+                "dataset": dataset,
+                "best_model": best,
+                "c_over_m": ratio,
+                "c_over_ate": ratio / ate,
+                "opt_phi": phis[i],
+                "mass_profit": mass,
+                "targeted_profit": profit[i],
+                "gain": profit[i] - mass,
+                "gain_ci_lo": np.percentile(gains, 2.5),
+                "gain_ci_hi": np.percentile(gains, 97.5),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def run_experiment(
+    x: pd.DataFrame,
+    t: np.ndarray,
+    y: np.ndarray,
+    section: dict[str, Any],
+    folds: int = 5,
+    seed: int = 0,
+    on_fold: Callable[[int], None] | None = None,
+) -> dict[str, pd.DataFrame]:
+    """Полный протокол H5 для одного эксперимента.
+
+    ``section`` — раздел ``[uplift.<name>]`` конфигурации. Возвращает таблицы: сводка эксперимента,
+    баланс признаков, качество ранжирования, прибыль и кривые IG(phi)/ATE для рисунков.
+    Порядок обращений к генератору случайных чисел фиксирован (воспроизводимость).
+    """
+    name = section["dataset"]
+    n = len(y)
+    ate, se = ate_and_se(t, y)
+    summary = pd.DataFrame(
+        [
+            {
+                "dataset": name,
+                "n": n,
+                "treated_share": t.mean(),
+                "conv_treated": y[t == 1].mean(),
+                "conv_control": y[t == 0].mean(),
+                "ate": ate,
+                "ate_se": se,
+            }
+        ]
+    )
+    scores = out_of_fold_scores(
+        x, t, y, lgbm_params(section["learning"], seed), folds, seed, on_fold
+    )
+    rng = np.random.default_rng(seed)
+    scores["Random"] = rng.random(n)
+    ranking = ranking_table(scores, t, y, rng, section["bootstrap_qini"], name)
+    best = ranking[ranking.model != "Random"].set_index("model").qini_auc.round(4).idxmax()
+    if "cost_ratio_c_over_m" in section:
+        ratios = section["cost_ratio_c_over_m"]
+    else:
+        ratios = [mult * ate for mult in section["cost_ratio_c_over_ate"]]
+    profit = profit_table(scores, best, t, y, rng, ratios, section["bootstrap_profit"], name, ate)
+    grid = np.linspace(0.01, 1.0, 100)
+    curves = pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "dataset": name,
+                    "model": m,
+                    "phi": grid,
+                    "ig_over_ate": gain_curve(s, t, y, grid) / ate,
+                }
+            )
+            for m, s in scores.items()
+        ],
+        ignore_index=True,
+    )
+    return {
+        "summary": summary,
+        "balance": balance_table(x, t),
+        "ranking": ranking,
+        "profit": profit,
+        "curves": curves,
+    }

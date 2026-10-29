@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geomag-consumption"
+version = "0.1.0"
+description = "Причинный анализ влияния геомагнитной активности и её прогноза на потребление (офлайн/онлайн) и uplift-таргетинг"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Е. Захаров" }]
+keywords = [
+    "геомагнитная активность", "Kp", "причинный вывод", "uplift", "потребительское поведение",
+    "causal inference", "geomagnetic storms", "uplift modeling",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scipy>=1.11",
+    "statsmodels>=0.14",
+    "patsy>=0.5.6",
+    "scikit-learn>=1.4",
+    "scikit-uplift>=0.5",
+    "lightgbm>=4.3",
+    "matplotlib>=3.8",
+    "holidays>=0.50",
+    "pyarrow>=15",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+app = ["streamlit>=1.50"]
+
+[project.urls]
+Repository = "https://github.com/jamik-ai/geomagnetic-consumer-behavior"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore::UserWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["data", "reports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+# RUF001–003: в тексте на русском нарочно используются кириллические буквы, похожие на латинские
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]
+"app/*" = ["E501"]  # длинные русские подписи интерфейса
+
+[tool.ruff.format]
+quote-style = "double"
