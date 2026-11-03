@@ -1,27 +1,27 @@
 outcome,lags,beta_pct,se_pct,p_hac,p_perm,n,storm_days
-ln_tx[offline],0,2.211,1.485,0.137,0.102,1688,235
-ln_tx[offline],3,3.503,3.563,,0.45,1688,235
-ln_ticket[offline],0,0.499,0.473,0.292,0.289,1688,235
-ln_tx[online],0,2.27,1.413,0.108,0.102,1688,235
-ln_tx[online],3,2.851,3.443,,0.493,1688,235
-ln_ticket[online],0,-0.359,1.43,0.802,0.796,1688,235
-ln_tx[delivery_5814],0,2.208,1.508,0.143,0.089,1688,235
-ln_tx[delivery_5814],3,2.521,3.439,,0.577,1688,235
-ln_ticket[delivery_5814],0,-0.034,0.589,0.954,0.955,1688,235
-ln_tx[all],0,2.059,1.167,0.078,0.049,1688,235
-ln_tx[all],3,2.785,2.813,,0.446,1688,235
-ln_ticket[all],0,0.771,1.227,0.53,0.472,1688,235
-H2 diff: ln_tx[online]-ln_tx[offline],0,0.059,1.607,0.971,0.964,1688,235
-H2 diff: ln_tx[online]-ln_tx[offline],3,-0.651,3.698,,0.878,1688,235
-H2 diff: ln_ticket[online]-ln_ticket[offline],0,-0.857,1.465,0.558,0.591,1688,235
-online share (pp),0,-0.032,0.072,0.662,0.705,1688,235
-ln_tx[online excl. 4814 telecom],0,1.599,1.789,0.371,0.357,1688,235
-H2 diff excl. 4814,0,-0.612,1.528,0.689,0.72,1688,235
-"ln_tx[offline], Kp>=5 (G1)",0,3.339,2.043,0.102,0.231,1688,67
-"ln_tx[online], Kp>=5 (G1)",0,2.059,2.627,0.433,0.403,1688,67
-PLACEBO storm shifted 364d: ln_tx[offline],0,1.164,0.815,0.153,0.281,1688,157
-PLACEBO storm shifted 364d: H2 diff,0,-0.441,1.481,0.766,0.79,1688,157
-PLACEBO storm shifted 365d: ln_tx[offline],0,2.179,0.801,0.007,0.091,1688,157
-PLACEBO storm shifted 365d: H2 diff,0,0.135,1.49,0.928,0.94,1688,157
-PLACEBO storm shifted 371d: ln_tx[offline],0,1.442,0.923,0.118,0.207,1688,157
-PLACEBO storm shifted 371d: H2 diff,0,-1.417,1.892,0.454,0.411,1688,157
+ln_tx[offline],0,2.211,1.485,0.137,0.098,1688,235
+ln_tx[offline],3,3.503,3.563,,0.44,1688,235
+ln_ticket[offline],0,0.499,0.473,0.292,0.293,1688,235
+ln_tx[online],0,2.27,1.413,0.108,0.096,1688,235
+ln_tx[online],3,2.851,3.443,,0.513,1688,235
+ln_ticket[online],0,-0.359,1.43,0.802,0.818,1688,235
+ln_tx[delivery_5814],0,2.208,1.508,0.143,0.092,1688,235
+ln_tx[delivery_5814],3,2.521,3.439,,0.554,1688,235
+ln_ticket[delivery_5814],0,-0.034,0.589,0.954,0.963,1688,235
+ln_tx[all],0,2.059,1.167,0.078,0.055,1688,235
+ln_tx[all],3,2.785,2.813,,0.434,1688,235
+ln_ticket[all],0,0.771,1.227,0.53,0.478,1688,235
+H2 diff: ln_tx[online]-ln_tx[offline],0,0.059,1.607,0.971,0.97,1688,235
+H2 diff: ln_tx[online]-ln_tx[offline],3,-0.651,3.698,,0.894,1688,235
+H2 diff: ln_ticket[online]-ln_ticket[offline],0,-0.857,1.465,0.558,0.585,1688,235
+online share (pp),0,-0.032,0.072,0.662,0.732,1688,235
+ln_tx[online excl. 4814 telecom],0,1.599,1.789,0.371,0.388,1688,235
+H2 diff excl. 4814,0,-0.612,1.528,0.689,0.717,1688,235
+"ln_tx[offline], Kp>=5 (G1)",0,3.339,2.043,0.102,0.232,1688,67
+"ln_tx[online], Kp>=5 (G1)",0,2.059,2.627,0.433,0.421,1688,67
+PLACEBO storm shifted 364d: ln_tx[offline],0,1.164,0.815,0.153,0.292,1688,157
+PLACEBO storm shifted 364d: H2 diff,0,-0.441,1.481,0.766,0.797,1688,157
+PLACEBO storm shifted 365d: ln_tx[offline],0,2.179,0.801,0.007,0.086,1688,157
+PLACEBO storm shifted 365d: H2 diff,0,0.135,1.49,0.928,0.935,1688,157
+PLACEBO storm shifted 371d: ln_tx[offline],0,1.442,0.923,0.118,0.19,1688,157
+PLACEBO storm shifted 371d: H2 diff,0,-1.417,1.892,0.454,0.404,1688,157

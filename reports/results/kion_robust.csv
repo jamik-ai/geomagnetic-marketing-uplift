@@ -1,13 +1,13 @@
 spec,beta_pct,se_pct,p_perm,n,storm_days
-"ln hours (raw), baseline",9.58,5.322,0.012,163,22
-"ln hours, durations winsorised at p99",10.181,5.549,0.01,163,22
-ln median duration per view,8.01,3.073,0.002,163,22
-"mean watched_pct (level, x100 of ln-eq.)",2.119,0.937,0.008,163,22
-"ln hours w, trend df=6",12.268,6.686,0.01,163,22
-"ln hours w, trend df=20",7.051,4.375,0.046,163,22
-"ln hours w, Kp>=5 (G1)",-2.17,4.424,0.631,163,8
-"ln hours w, no weather",10.651,6.259,0.009,163,22
-"ln hours w, drop first 14 days",11.111,6.598,0.013,149,17
-PLACEBO storm shifted 364d,-5.14,6.066,0.254,163,5
-PLACEBO storm shifted 365d,2.72,3.897,0.536,163,5
-PLACEBO storm shifted 371d,-0.218,3.329,0.978,163,5
+"ln hours (raw), baseline",9.5803,5.3216,0.0121,163,22
+"ln hours, durations winsorised at p99",10.1807,5.5494,0.0099,163,22
+ln median duration per view,8.01,3.0727,0.0056,163,22
+mean watched_pct / its mean,2.1187,0.9374,0.0113,163,22
+"ln hours w, trend df=6",12.2677,6.6858,0.0116,163,22
+"ln hours w, trend df=20",7.051,4.3746,0.0463,163,22
+"ln hours w, Kp>=5 (G1)",-2.1699,4.4241,0.6227,163,8
+"ln hours w, no weather",10.6507,6.2592,0.0072,163,22
+"ln hours w, drop first 14 days",11.1114,6.5983,0.0168,149,17
+PLACEBO storm shifted 364d,-5.1405,6.0661,0.2581,163,5
+PLACEBO storm shifted 365d,2.7201,3.8973,0.5536,163,5
+PLACEBO storm shifted 371d,-0.2181,3.3292,0.9679,163,5

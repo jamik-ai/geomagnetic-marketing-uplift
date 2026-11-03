@@ -1,5 +1,0 @@
-c_over_m,mass_profit_per_client,best_model,opt_phi,targeted_profit_per_client,gain_vs_mass,gain_ci_lo,gain_ci_hi
-0.005,0.02823,Class-transform,0.9,0.02897,0.00074,-0.00062,0.00215
-0.01,0.02323,Class-transform,0.9,0.02447,0.00124,2e-05,0.00253
-0.02,0.01323,Class-transform,0.68,0.01675,0.00352,0.00119,0.00588
-0.03,0.00323,Class-transform,0.38,0.01215,0.00892,0.00535,0.01227

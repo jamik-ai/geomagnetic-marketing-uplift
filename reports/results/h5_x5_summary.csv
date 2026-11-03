@@ -1,0 +1,2 @@
+dataset,n,treated_share,conv_treated,conv_control,ate,ate_se
+x5,200039,0.4998,0.6365,0.6033,0.0332,0.0022

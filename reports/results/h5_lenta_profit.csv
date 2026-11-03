@@ -1,4 +1,4 @@
-dataset,best,c_over_ate,c_over_m,opt_phi,mass,targeted,gain,lo,hi
-lenta,Class-transform,0.25,0.00189,0.14,0.00566,0.0164,0.01074,0.00929,0.01194
-lenta,Class-transform,0.5,0.00377,0.14,0.00377,0.01614,0.01237,0.01099,0.01377
-lenta,Class-transform,1.0,0.00755,0.14,0.0,0.01561,0.01561,0.01428,0.01693
+dataset,best_model,c_over_m,c_over_ate,opt_phi,mass_profit,targeted_profit,gain,gain_ci_lo,gain_ci_hi
+lenta,Class-transform,0.00189,0.25,0.14,0.00566,0.0164,0.01074,0.00929,0.01194
+lenta,Class-transform,0.00377,0.5,0.14,0.00377,0.01614,0.01237,0.01099,0.01377
+lenta,Class-transform,0.00755,1.0,0.14,0.0,0.01561,0.01561,0.01428,0.01693

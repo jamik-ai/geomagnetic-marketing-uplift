@@ -1,0 +1,15 @@
+feature,std_diff
+age,0.0054
+gender,-0.0029
+tenure,0.0085
+redeem_lag,-0.0029
+never_redeemed,-0.0234
+n_rec,0.0073
+n_days,0.0062
+spend,0.0063
+mean_check,0.0055
+n_store,0.0033
+items,0.0045
+recency,-0.0002
+span,0.0082
+wk_share,0.0041
