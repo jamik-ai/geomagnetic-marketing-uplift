@@ -1,0 +1,8 @@
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: "Times New Roman", "Liberation Serif", serif; font-size: 11pt; line-height: 1.35; max-width: none; margin: 0; color:#111 }
+h1 { font-size: 14pt; margin: 16pt 0 6pt; } h2 { font-size: 12pt; margin: 12pt 0 4pt; }
+header#title-block-header h1.title { font-size: 17pt; text-align:center; } .author,.date{text-align:center;margin:2pt}
+table { border-collapse: collapse; width: 100%; font-size: 9pt; margin: 6pt 0; page-break-inside: avoid; }
+th, td { border-top: .5pt solid #444; border-bottom: .5pt solid #444; padding: 2pt 4pt; vertical-align: top; text-align:left }
+img { max-width: 100%; } figure { margin: 6pt 0; page-break-inside: avoid } figcaption { font-size: 9.5pt; text-align:center }
+p { text-align: justify; margin: 4pt 0 } math { font-size: 105% }
