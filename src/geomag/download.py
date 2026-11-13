@@ -25,6 +25,8 @@ from .sources import (
     GFZ_KP_URL,
     KION_ARCHIVE_URL,
     KION_INTERACTIONS_LINES,
+    M5_SERIES,
+    M5_URL,
     NOAA_RSGA_URL,
     OPEN_METEO_URL,
     SKLIFT_S3,
@@ -313,6 +315,28 @@ def fetch_kion(raw: Path, force: bool = False) -> Report:
     return rep
 
 
+def _is_m5_parquet(path: Path) -> bool:
+    """Файл — parquet с ожидаемым числом рядов (а не, например, страница с ошибкой)."""
+    try:
+        import pyarrow.parquet as pq
+
+        return pq.ParquetFile(path).metadata.num_rows == M5_SERIES
+    except Exception:
+        return False
+
+
+def fetch_m5(raw: Path, force: bool = False) -> Report:
+    """M5 (Walmart) — зеркало на Hugging Face, один parquet-файл."""
+    rep = Report("m5")
+    dest = raw / "m5" / "m5.parquet"
+    if dest.exists() and not force and _is_m5_parquet(dest):
+        rep.skipped.append(dest.name)
+        return rep
+    fetch(_session(), M5_URL, dest, verify=_is_m5_parquet)
+    rep.downloaded.append(dest.name)
+    return rep
+
+
 def bank_instructions() -> str:
     """Что делать с закрытыми банковскими данными."""
     path = get_paths().raw / "bank" / "transact_18_22.csv"
@@ -354,6 +378,8 @@ def _run_source(key: str, cfg: dict, raw: Path, force: bool) -> Report:
         return fetch_uplift(raw, force)
     if key == "kion":
         return fetch_kion(raw, force)
+    if key == "m5":
+        return fetch_m5(raw, force)
     raise ValueError(f"неизвестный источник {key!r}; доступны {PUBLIC_KEYS}")
 
 

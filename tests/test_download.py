@@ -210,3 +210,23 @@ def test_download_continues_after_a_failing_source(monkeypatch):
     assert [r.key for r in reports] == ["kp", "weather", "wikipedia"]
     assert [r.ok for r in reports] == [True, False, True]
     assert "ОШИБКА" in reports[1].line()
+
+
+def test_fetch_m5_rejects_non_parquet_and_accepts_expected_rows(tmp_path, monkeypatch):
+    import io
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    monkeypatch.setattr(dl, "M5_SERIES", 2)
+    monkeypatch.setattr(dl.time, "sleep", lambda *_: None)
+    monkeypatch.setattr(
+        dl, "_session", lambda: FakeSession(FakeResponse(content=b"<Error>NoSuchBucket</Error>"))
+    )
+    with pytest.raises(dl.DownloadError):
+        dl.fetch_m5(tmp_path)
+    buf = io.BytesIO()
+    pq.write_table(pa.table({"id": ["a", "b"]}), buf)
+    monkeypatch.setattr(dl, "_session", lambda: FakeSession(FakeResponse(content=buf.getvalue())))
+    assert dl.fetch_m5(tmp_path).downloaded == ["m5.parquet"]
+    assert dl.fetch_m5(tmp_path).skipped  # повторный запуск ничего не качает

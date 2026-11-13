@@ -71,6 +71,20 @@ SCHEMA = {
         "size_hac",
         "size_perm",
     ],
+    "m5_replication": [
+        "outcome",
+        "n",
+        "storm_days",
+        "beta_pct",
+        "se_pct",
+        "p_hac",
+        "p_perm",
+        "p_mc",
+        "rho",
+        "mde80_perm_pct",
+        "size_hac",
+        "size_perm",
+    ],
     "power_curves": ["source", "outcome", "effect_pct", "power_hac", "power_perm"],
 }
 for experiment in ("x5", "lenta", "megafon"):

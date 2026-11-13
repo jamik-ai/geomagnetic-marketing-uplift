@@ -30,6 +30,7 @@ analyze:  ## Оценки H1–H5 -> reports/results (банковские ша�
 	$(PY) scripts/09_h4_segments_x5.py
 	$(PY) scripts/14_h5_uplift_x5.py
 	$(PY) scripts/15_h5_replication.py
+	$(PY) scripts/18_m5_replication.py
 ifneq ($(BANK),)
 	$(PY) scripts/08_bank_panel.py
 	$(PY) scripts/10_h4_segments_bank.py

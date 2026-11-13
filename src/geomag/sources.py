@@ -26,6 +26,12 @@ WIKIMEDIA_URL = (
 SKLIFT_S3 = "https://sklift.s3.eu-west-2.amazonaws.com"
 KION_ARCHIVE_URL = "https://raw.githubusercontent.com/irsafilo/KION_DATASET/main/data_original.zip"
 
+M5_URL = (
+    "https://huggingface.co/datasets/autogluon/chronos_datasets/resolve/main/m5/"
+    "train-00000-of-00001.parquet"
+)
+M5_SERIES = 30_490  # рядов «товар × магазин» в M5
+
 # Контроль целостности: число строк (с заголовком) в распакованном файле Kion.
 KION_INTERACTIONS_LINES = 5_476_252
 
@@ -96,6 +102,14 @@ SOURCES: tuple[Source, ...] = (
         "kion/",
         "https://github.com/irsafilo/KION_DATASET",
         "Брать архив data_original.zip: отдельный interactions.csv.zip в репозитории обрезан.",
+    ),
+    Source(
+        "m5",
+        "M5 (Walmart, США): дневные продажи 30 490 рядов, 29.01.2011–19.06.2016",
+        "public",
+        "m5/",
+        "https://huggingface.co/datasets/autogluon/chronos_datasets",
+        "Зеркало M5 на Hugging Face (≈ 78 МБ); исходник — Kaggle m5-forecasting-accuracy.",
     ),
     Source(
         "bank",

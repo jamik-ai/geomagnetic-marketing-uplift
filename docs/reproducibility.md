@@ -34,6 +34,7 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 14 | `14_h5_uplift_x5.py` | эксперимент X5 | `h5_x5_*.csv` | ≈ 10 мин |
 | 15 | `15_h5_replication.py` | «Лента», МегаФон | `h5_lenta_*.csv`, `h5_megafon_*.csv` | ≈ 30 мин |
 | 16 | `16_power_simulation.py` | ряды | `power_*.csv` | секунды |
+| 18 | `18_m5_replication.py` | M5 (Walmart) | `m5_replication.csv` | ≈ 1 мин |
 | 17 | `17_make_figures.py` | результаты | `reports/figures/*.png` | секунды |
 
 \* 4 ядра CPU. Всё сразу: `make data prepare analyze figures` (банковские шаги пропускаются, если нет данных).
