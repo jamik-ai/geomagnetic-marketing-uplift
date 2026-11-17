@@ -302,12 +302,17 @@ def storm_cate_forest(
     Наблюдение — пара «клиент × день». Исход — число чеков клиента в день, делённое на его
     среднее за окно (эффект в долях обычной активности, как у логарифма в регрессиях);
     воздействие — буря ``storm`` (общая для всех клиентов в день); календарные и погодные
-    контроли ``day_controls`` снимаются ML-моделями первого шага (двойное машинное обучение);
-    неоднородность ``tau(x)`` ищется по признакам клиента ``features``. Перекрёстное обучение
-    первого шага группируется по клиентам, чтобы дни одного клиента не попадали в обе части.
+    контроли ``day_controls`` снимаются на первом шаге (двойное машинное обучение);
+    неоднородность ``tau(x)`` ищется лесом по признакам клиента ``features``. Перекрёстное
+    обучение первого шага группируется по клиентам, чтобы дни одного клиента не попадали в обе
+    части.
+
+    Модели первого шага линейные, как в основной регрессии. Буря задана на уровне дня, а дневные
+    контроли (сплайн, погода) однозначно определяют день; гибкая модель (бустинг) запоминает дни
+    бурь, остаток воздействия становится почти нулевым, и оценка эффекта разваливается.
     """
-    import lightgbm as lgb
     from econml.dml import CausalForestDML
+    from sklearn.linear_model import LinearRegression
 
     n_cl, n_days = panel.shape
     rel = panel.to_numpy(float) / panel.to_numpy(float).mean(axis=1, keepdims=True)
@@ -316,11 +321,10 @@ def storm_cate_forest(
     w = np.tile(day_controls, (n_cl, 1))
     x = np.repeat(features.loc[panel.index].to_numpy(float), n_days, axis=0)
     groups = np.repeat(np.arange(n_cl), n_days)
-    lgb_params = {"n_estimators": 200, "learning_rate": 0.05, "num_leaves": 15, "verbose": -1}
     est = CausalForestDML(
-        model_y=lgb.LGBMRegressor(**lgb_params, random_state=seed),
-        model_t=lgb.LGBMClassifier(**lgb_params, random_state=seed),
-        discrete_treatment=True,
+        model_y=LinearRegression(),
+        model_t=LinearRegression(),
+        discrete_treatment=False,
         cv=2,
         n_estimators=n_estimators,
         min_samples_leaf=min_samples_leaf,

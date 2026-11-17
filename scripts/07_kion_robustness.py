@@ -49,6 +49,13 @@ def main() -> None:
 
     df = kion
     run("ln hours (raw), baseline", np.log(df.hours).to_numpy(), df, base_df)
+    run(
+        "ln hours (raw), storm days in UTC",
+        np.log(df.hours).to_numpy(),
+        df,
+        base_df,
+        storm="storm_utc",
+    )
     run("ln hours, durations winsorised at p99", np.log(df.hours_w).to_numpy(), df, base_df)
     run("ln median duration per view", np.log(df.med_dur).to_numpy(), df, base_df)
     run("mean watched_pct / its mean", (df.mean_pct / df.mean_pct.mean()).to_numpy(), df, base_df)

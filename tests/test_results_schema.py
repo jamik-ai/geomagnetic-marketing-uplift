@@ -37,6 +37,15 @@ SCHEMA = {
     "h4_segments": ["outcome", "segment", "beta_pct", "se_pct", "wald_p_equal"],
     "h4_segment_profiles": ["seg", "share", "n_rec", "mean_check"],
     "h4_x5_silhouette": ["k", "silhouette"],
+    "h4_x5_cate_groups": [
+        "group",
+        "clients",
+        "tau_hat_mean_pct",
+        "beta_pct",
+        "se_pct",
+        "wald_p_equal",
+    ],
+    "h4_x5_cate_importance": ["feature", "importance"],
     "noaa_forecast_skill": ["h", "score", "auc_vs_storm", "n", "storm_rate"],
     "noaa_forecast_roc": ["h", "fpr", "tpr"],
     "h3_noaa_2x2": [

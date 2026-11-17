@@ -1,2 +1,2 @@
 dataset,n,treated_share,conv_treated,conv_control,ate,ate_se
-megafon,600000,0.5006,0.2289,0.1794,0.0495,0.001
+megafon,600000,0.500613,0.228919,0.1794,0.049519,0.001039

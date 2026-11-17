@@ -1,2 +1,2 @@
 dataset,n,treated_share,conv_treated,conv_control,ate,ate_se
-lenta,687029,0.7509,0.1101,0.1026,0.0075,0.0009
+lenta,687029,0.750903,0.110126,0.102579,0.007547,0.000853
