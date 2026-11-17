@@ -274,3 +274,59 @@ def bank_segment_day(
     out = pd.concat(rows).groupby(["seg", "date", "ch"], as_index=False).n.sum()
     out["date"] = pd.to_datetime(out["date"])
     return out
+
+
+# ------------------------------------------------------------------ causal forest (CATE)
+
+
+def client_day_panel(
+    receipts: pd.DataFrame, clients: Iterable, dates: pd.DatetimeIndex
+) -> pd.DataFrame:
+    """Число чеков клиента по дням (клиенты × даты, пропуски — нули)."""
+    r = receipts[receipts.client_id.isin(set(clients))]
+    counts = r.groupby(["client_id", "date"]).size().unstack(fill_value=0)
+    return counts.reindex(index=list(clients), columns=dates, fill_value=0)
+
+
+def storm_cate_forest(
+    panel: pd.DataFrame,
+    features: pd.DataFrame,
+    storm: np.ndarray,
+    day_controls: np.ndarray,
+    seed: int = 0,
+    n_estimators: int = 200,
+    min_samples_leaf: int = 2000,
+):
+    """Causal forest (CausalForestDML) для эффекта бури на покупки клиента.
+
+    Наблюдение — пара «клиент × день». Исход — число чеков клиента в день, делённое на его
+    среднее за окно (эффект в долях обычной активности, как у логарифма в регрессиях);
+    воздействие — буря ``storm`` (общая для всех клиентов в день); календарные и погодные
+    контроли ``day_controls`` снимаются ML-моделями первого шага (двойное машинное обучение);
+    неоднородность ``tau(x)`` ищется по признакам клиента ``features``. Перекрёстное обучение
+    первого шага группируется по клиентам, чтобы дни одного клиента не попадали в обе части.
+    """
+    import lightgbm as lgb
+    from econml.dml import CausalForestDML
+
+    n_cl, n_days = panel.shape
+    rel = panel.to_numpy(float) / panel.to_numpy(float).mean(axis=1, keepdims=True)
+    y = rel.ravel()  # порядок: клиент, затем день
+    t = np.tile(storm, n_cl)
+    w = np.tile(day_controls, (n_cl, 1))
+    x = np.repeat(features.loc[panel.index].to_numpy(float), n_days, axis=0)
+    groups = np.repeat(np.arange(n_cl), n_days)
+    lgb_params = {"n_estimators": 200, "learning_rate": 0.05, "num_leaves": 15, "verbose": -1}
+    est = CausalForestDML(
+        model_y=lgb.LGBMRegressor(**lgb_params, random_state=seed),
+        model_t=lgb.LGBMClassifier(**lgb_params, random_state=seed),
+        discrete_treatment=True,
+        cv=2,
+        n_estimators=n_estimators,
+        min_samples_leaf=min_samples_leaf,
+        max_samples=0.2,
+        random_state=seed,
+        n_jobs=-1,
+    )
+    est.fit(y, t, X=x, W=w, groups=groups)
+    return est

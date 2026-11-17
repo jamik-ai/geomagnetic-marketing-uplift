@@ -31,6 +31,7 @@ dependencies = [
     "scikit-learn>=1.4",
     "scikit-uplift>=0.5",
     "lightgbm>=4.3",
+    "econml>=0.15",
     "matplotlib>=3.8",
     "holidays>=0.50",
     "pyarrow>=15",

@@ -172,7 +172,7 @@ flowchart LR
 │   ├── inference.py power.py                             # HAC, перестановки, событийное исследование, мощность
 │   ├── uplift.py segments.py                             # uplift-метрики, сегментация
 │   └── plotting.py download.py sources.py io.py ...      # рисунки, загрузка, реестр источников
-├── scripts/                  # шаги пайплайна 00–17, compare_results.py, build_article.sh
+├── scripts/                  # шаги пайплайна 00–19, compare_results.py, build_article.sh
 ├── app/streamlit_app.py      # обозреватель результатов
 ├── tests/                    # pytest на синтетических данных (данные не нужны)
 ├── data/README.md            # описание данных (самих данных нет)

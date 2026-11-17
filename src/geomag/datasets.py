@@ -61,6 +61,11 @@ def load_bank_daily_mcc() -> pd.DataFrame:
     return out
 
 
+def bank_available() -> bool:
+    """Есть ли подготовленные банковские ряды (закрытые данные, ``scripts/03_prepare_bank.py``)."""
+    return (get_paths().interim / "bank_daily_mcc.parquet").exists()
+
+
 def bank_panel(
     cfg: dict | None = None,
 ) -> tuple[pd.DataFrame, dict[str, pd.DataFrame], pd.DataFrame]:

@@ -28,6 +28,7 @@ analyze:  ## Оценки H1–H5 -> reports/results (банковские ша�
 	$(PY) scripts/06_h1_event_study.py
 	$(PY) scripts/07_kion_robustness.py
 	$(PY) scripts/09_h4_segments_x5.py
+	$(PY) scripts/19_h4_causal_forest_x5.py
 	$(PY) scripts/14_h5_uplift_x5.py
 	$(PY) scripts/15_h5_replication.py
 	$(PY) scripts/18_m5_replication.py

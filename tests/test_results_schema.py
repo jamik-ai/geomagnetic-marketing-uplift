@@ -50,7 +50,15 @@ SCHEMA = {
         "p_expect_eq_physio",
     ],
     "h3_noaa_continuous": ["outcome", "b_storm_pct", "b_pforecast_per10pp_pct", "p_pf"],
-    "attention_response": ["article", "b_storm", "se_storm", "b_forecast_per10", "se_forecast"],
+    "attention_response": [
+        "spec",
+        "article",
+        "n",
+        "b_storm",
+        "se_storm",
+        "b_forecast_per10",
+        "se_forecast",
+    ],
     "h3_attention_moderation": [
         "outcome",
         "expect_highattn",

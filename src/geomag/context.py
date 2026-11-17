@@ -80,7 +80,8 @@ def read_production_calendar(calendar_dir: str | Path, years: Iterable[int]) -> 
 
     В файле перечислены только отклонения от обычной недели: ``t=1`` — нерабочий день
     (праздник, перенесённый выходной, нерабочие дни по указу, в том числе весной 2020 и
-    30.10–07.11.2021), ``t=2`` — сокращённый предпраздничный, ``t=3`` — рабочий выходной.
+    30.10–07.11.2021), ``t=2`` — сокращённый предпраздничный рабочий день (бывает и в
+    субботу), ``t=3`` — рабочий выходной.
     """
     rows = []
     for year in years:
@@ -108,7 +109,8 @@ def calendar_features(
     if calendar_dir is not None:
         cal = read_production_calendar(calendar_dir, years).t.reindex(index)
         out["holiday"] = (cal == 1).astype(int)
-        out["workday_weekend"] = (cal == 3).astype(int)
+        # рабочая суббота/воскресенье: в файле t=3 или t=2 (предпраздничная рабочая суббота)
+        out["workday_weekend"] = (cal.isin([2, 3]) & (index.dayofweek >= 5)).astype(int)
     else:
         ru = holidays.Russia(years=years)
         out["holiday"] = [int(d in ru) for d in index]
@@ -130,6 +132,8 @@ def build_context(
 ) -> pd.DataFrame:
     """Собрать суточный контекст: Kp (сутки по местному времени), погода, календарь."""
     ctx = daily_kp(kp3, start, end, threshold, threshold_g1, utc_offset_hours).join(weather)
+    # бури по суткам UTC: для оценки качества прогноза NOAA, который выпускается на сутки UTC
+    ctx["storm_utc"] = daily_kp(kp3, start, end, threshold, threshold_g1).storm
     ctx["precip_pos"] = (ctx.precip > 1).astype(int)
     ctx = ctx.join(calendar_features(ctx.index, calendar_dir))
     ctx.index.name = "date"

@@ -11,14 +11,15 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 
 Нужен Python ≥ 3.11 (тесты проходят на 3.11, 3.12 и 3.13). Файл [`requirements-lock.txt`](../requirements-lock.txt)
 фиксирует версии пакетов, на которых посчитаны результаты в [`reports/results`](../reports/results).
-Праздничный календарь берётся из пакета `holidays`, поэтому его версия влияет на результаты.
+Праздники и переносы выходных берутся из производственного календаря РФ (xmlcalendar.ru, источник `calendar`);
+пакет `holidays` нужен только для праздников США в репликации M5.
 
 ## Порядок запуска
 
 | Шаг | Скрипт | Вход | Выход | Время* |
 |---|---|---|---|---|
 | 0 | `00_download_data.py` | интернет | `data/raw/*` | 5–15 мин |
-| 1 | `01_build_context.py` | Kp, погода | `processed/context_daily.csv` | секунды |
+| 1 | `01_build_context.py` | Kp, погода, производственный календарь | `processed/context_daily.csv` | секунды |
 | 2 | `02_prepare_x5.py` | покупки X5 | `interim/x5_receipts.parquet`, `processed/x5_daily.csv` | ≈ 5 мин |
 | 3 | `03_prepare_bank.py` | банк (закрытый) | `interim/bank_daily_mcc.parquet` | ≈ 3 мин |
 | 4 | `04_prepare_kion.py` | Kion | `processed/kion_daily.csv` | секунды |
@@ -27,17 +28,19 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 7 | `07_kion_robustness.py` | ряд Kion | `kion_robust.csv` | секунды |
 | 8 | `08_bank_panel.py` | банк | `bank_h1_h2.csv`, `bank_mcc_table.csv` | ≈ 1 мин |
 | 9 | `09_h4_segments_x5.py` | чеки X5 | `h4_*.csv` | ≈ 3 мин |
+| 19 | `19_h4_causal_forest_x5.py` | чеки X5 | `h4_x5_cate_*.csv` | ≈ 10 мин |
 | 10 | `10_h4_segments_bank.py` | банк (CSV) | `bank_h4_*.csv` | ≈ 6 мин |
 | 11 | `11_noaa_forecast.py` | отчёты RSGA | `processed/noaa_forecast_long.csv`, `noaa_forecast_*.csv` | секунды |
 | 12 | `12_h3_forecast_vs_fact.py` | ряды + прогноз | `h3_noaa_*.csv` | секунды |
-| 13 | `13_h3_attention.py` | банк + Википедия | `attention_response.csv`, `h3_attention_moderation.csv` | секунды |
+| 13 | `13_h3_attention.py` | Википедия, прогноз (+ банк для модерации) | `attention_response.csv`, `h3_attention_moderation.csv` | секунды |
 | 14 | `14_h5_uplift_x5.py` | эксперимент X5 | `h5_x5_*.csv` | ≈ 10 мин |
 | 15 | `15_h5_replication.py` | «Лента», МегаФон | `h5_lenta_*.csv`, `h5_megafon_*.csv` | ≈ 30 мин |
 | 16 | `16_power_simulation.py` | ряды | `power_*.csv` | секунды |
 | 18 | `18_m5_replication.py` | M5 (Walmart) | `m5_replication.csv` | ≈ 1 мин |
 | 17 | `17_make_figures.py` | результаты | `reports/figures/*.png` | секунды |
 
-\* 4 ядра CPU. Всё сразу: `make data prepare analyze figures` (банковские шаги пропускаются, если нет данных).
+\* 4 ядра CPU. Всё сразу: `make data prepare analyze figures` (банковские шаги пропускаются, если нет данных; в таблицах, где есть и банковские, и открытые
+ряды — `h3_noaa_*`, `power_*` — банковские строки прежнего расчёта сохраняются).
 
 ## Проверка, что результаты воспроизводятся
 

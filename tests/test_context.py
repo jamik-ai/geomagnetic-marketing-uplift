@@ -43,14 +43,16 @@ def test_daily_kp_uses_local_days(kp_file):
 def test_production_calendar_marks_transfers(tmp_path):
     (tmp_path / "2021.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?><calendar year="2021"><days>'
-        '<day d="02.20" t="3" /><day d="11.01" t="1" /><day d="11.04" t="1" />'
+        '<day d="02.20" t="2" /><day d="02.22" t="2" /><day d="11.01" t="1" />'
+        '<day d="11.04" t="1" />'
         "</days></calendar>",
         encoding="utf-8",
     )
     cal = calendar_features(pd.date_range("2021-11-01", "2021-11-05"), tmp_path)
     assert cal.holiday.tolist() == [1, 0, 0, 1, 0]
-    sat = calendar_features(pd.date_range("2021-02-20", "2021-02-21"), tmp_path)
-    assert sat.workday_weekend.tolist() == [1, 0]
+    # рабочая суббота 20.02 отмечена, сокращённый понедельник 22.02 — нет
+    sat = calendar_features(pd.date_range("2021-02-20", "2021-02-22"), tmp_path)
+    assert sat.workday_weekend.tolist() == [1, 0, 0]
     with pytest.raises(FileNotFoundError, match="00_download_data"):
         calendar_features(pd.date_range("2019-01-01", "2019-01-02"), tmp_path)
 
@@ -106,6 +108,7 @@ def test_build_context_joins_everything(kp_file, tmp_path):
         "storm_g1",
         "temp",
         "precip",
+        "storm_utc",
         "precip_pos",
         "holiday",
         "workday_weekend",

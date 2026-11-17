@@ -19,10 +19,10 @@ LOADERS = {"lenta": lenta_data, "megafon": megafon_data}
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("names", nargs="*", default=list(LOADERS), choices=list(LOADERS))
+    parser.add_argument("names", nargs="*", choices=list(LOADERS), help="по умолчанию — все")
     args = parser.parse_args()
     cfg = load_config()
-    for name in args.names:
+    for name in args.names or list(LOADERS):
         x, t, y = LOADERS[name]()
         out = run_experiment(
             x,

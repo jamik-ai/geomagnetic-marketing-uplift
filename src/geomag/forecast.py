@@ -86,6 +86,8 @@ def forecast_skill(
     fc: pd.DataFrame, ctx: pd.DataFrame, thresholds: Iterable[int] = (30, 50, 70)
 ) -> pd.DataFrame:
     """Качество прогноза относительно фактической бури: AUC и точность/полнота по порогам."""
+    # прогноз выпускается на сутки UTC, поэтому сравнивается с бурями по суткам UTC
+    ctx = ctx.assign(storm=ctx.get("storm_utc", ctx.storm))
     x = fc.merge(ctx[["kp_max", "storm", "ap_daily"]], left_on="target", right_index=True)
     out = []
     for h in (1, 2, 3):
@@ -126,6 +128,7 @@ def forecast_skill(
 
 def roc_points(fc: pd.DataFrame, ctx: pd.DataFrame) -> pd.DataFrame:
     """Точки ROC-кривой прогноза P(Active) по горизонтам (для рисунка)."""
+    ctx = ctx.assign(storm=ctx.get("storm_utc", ctx.storm))
     x = fc.merge(ctx[["storm"]], left_on="target", right_index=True)
     rows = []
     for h in (1, 2, 3):

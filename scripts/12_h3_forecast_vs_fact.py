@@ -14,10 +14,10 @@ import pandas as pd
 import statsmodels.api as sm
 
 from geomag.config import load_config, window
-from geomag.datasets import bank_panel, load_forecasts, load_short_series, log_count
+from geomag.datasets import bank_available, bank_panel, load_forecasts, load_short_series, log_count
 from geomag.forecast import forecast_series
 from geomag.inference import calendar_controls, daily_design, monthly_fe_controls
-from geomag.io import save_table
+from geomag.io import keep_previous_rows, save_table
 
 
 def main() -> None:
@@ -25,21 +25,23 @@ def main() -> None:
     inf, fcfg = cfg["inference"], cfg["forecast"]
     weather = inf["weather_controls"]
     fc = load_forecasts()
-    _, series, bank_frame = bank_panel(cfg)
-    bank_frame = bank_frame.assign(pa1=forecast_series(fc, bank_frame.index, fcfg["horizon_days"]))
-    bank_frame["off"] = log_count(series["offline"].n)
-    bank_frame["on"] = log_count(series["online"].n)
-    bank_frame["diff"] = bank_frame.on - bank_frame.off
+    jobs = {}  # название -> (таблица, исход, тип контролей)
+    if bank_available():
+        _, series, bank = bank_panel(cfg)
+        bank = bank.assign(pa1=forecast_series(fc, bank.index, fcfg["horizon_days"]))
+        bank["off"] = log_count(series["offline"].n)
+        bank["on"] = log_count(series["online"].n)
+        bank["diff"] = bank.on - bank.off
+        jobs["Банк: офлайн, ln операций"] = (bank, "off", "bank")
+        jobs["Банк: онлайн, ln операций"] = (bank, "on", "bank")
+        jobs["Банк: онлайн − офлайн"] = (bank, "diff", "bank")
     short = load_short_series(cfg)
     for key in short:
         short[key] = short[key].assign(
             pa1=forecast_series(fc, short[key].index, fcfg["horizon_days"])
         )
     x5, kion = short["X5"], short["Kion"]
-    jobs = {  # название -> (таблица, исход, тип контролей)
-        "Банк: офлайн, ln операций": (bank_frame, "off", "bank"),
-        "Банк: онлайн, ln операций": (bank_frame, "on", "bank"),
-        "Банк: онлайн − офлайн": (bank_frame, "diff", "bank"),
+    jobs |= {
         "X5: ln чеков": (x5.assign(y=np.log(x5.receipts)), "y", "x5"),
         "X5: ln среднего чека": (x5.assign(y=np.log(x5.mean_check)), "y", "x5"),
         "Kion: ln часов": (kion.assign(y=np.log(kion.hours)), "y", "kion"),
@@ -97,6 +99,13 @@ def main() -> None:
             }
         )
     table, continuous = pd.DataFrame(rows), pd.DataFrame(cont)
+    if not bank_available():  # банковские строки прежнего расчёта сохраняются
+
+        def is_bank(d: pd.DataFrame) -> pd.Series:
+            return d.outcome.str.startswith("Банк")
+
+        table = keep_previous_rows(table, "h3_noaa_2x2", is_bank)
+        continuous = keep_previous_rows(continuous, "h3_noaa_continuous", is_bank)
     save_table(table, "h3_noaa_2x2")
     save_table(continuous, "h3_noaa_continuous")
     print(table[table.thr == fcfg["threshold"]].round(2).to_string())

@@ -12,14 +12,14 @@ import numpy as np
 import pandas as pd
 
 from geomag.config import load_config, window
-from geomag.datasets import bank_panel, load_short_series, log_count
+from geomag.datasets import bank_available, bank_panel, load_short_series, log_count
 from geomag.inference import (
     block_permutation_distribution,
     calendar_controls,
     daily_design,
     monthly_fe_controls,
 )
-from geomag.io import save_table
+from geomag.io import keep_previous_rows, save_table
 from geomag.power import estimate_noise, mde, monte_carlo_null, monte_carlo_p, simulate_power
 
 
@@ -51,32 +51,33 @@ def main() -> None:
                 )
             )
 
-    _, series, frame = bank_panel(cfg)
-    ctrl = monthly_fe_controls(
-        frame.index,
-        calendar_controls(frame),
-        tuple(window(cfg, "lockdown")),
-        frame[weather].to_numpy(),
-    )
-    off, on = log_count(series["offline"].n), log_count(series["online"].n)
-    bank_y = {
-        "ln операций, все": log_count(series["all"].n),
-        "ln операций, офлайн": off,
-        "ln операций, онлайн": on,
-        "онлайн − офлайн": on - off,
-    }
-    for label, y in bank_y.items():
-        cases.append(
-            (
-                "Банк",
-                label,
-                y.to_numpy(),
-                frame.storm.to_numpy(float),
-                ctrl,
-                frame.index.to_period("M"),
-                inf["hac_maxlags"]["bank"],
-            )
+    if bank_available():
+        _, series, frame = bank_panel(cfg)
+        ctrl = monthly_fe_controls(
+            frame.index,
+            calendar_controls(frame),
+            tuple(window(cfg, "lockdown")),
+            frame[weather].to_numpy(),
         )
+        off, on = log_count(series["offline"].n), log_count(series["online"].n)
+        bank_y = {
+            "ln операций, все": log_count(series["all"].n),
+            "ln операций, офлайн": off,
+            "ln операций, онлайн": on,
+            "онлайн − офлайн": on - off,
+        }
+        for label, y in bank_y.items():
+            cases.append(
+                (
+                    "Банк",
+                    label,
+                    y.to_numpy(),
+                    frame.storm.to_numpy(float),
+                    ctrl,
+                    frame.index.to_period("M"),
+                    inf["hac_maxlags"]["bank"],
+                )
+            )
 
     curves, summary = [], []
     for source, label, y, storm, ctrl, blocks, maxlags in cases:
@@ -129,8 +130,16 @@ def main() -> None:
     curves_table = pd.concat(curves, ignore_index=True)[
         ["source", "outcome", "effect_pct", "power_hac", "power_perm"]
     ]
+    summary_table = pd.DataFrame(summary)
+    if not bank_available():  # банковские строки прежнего расчёта сохраняются
+
+        def is_bank(d: pd.DataFrame) -> pd.Series:
+            return d.source == "Банк"
+
+        curves_table = keep_previous_rows(curves_table, "power_curves", is_bank)
+        summary_table = keep_previous_rows(summary_table, "power_summary", is_bank)
     save_table(curves_table, "power_curves", decimals=4)
-    save_table(pd.DataFrame(summary), "power_summary", decimals=4)
+    save_table(summary_table, "power_summary", decimals=4)
 
 
 if __name__ == "__main__":

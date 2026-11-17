@@ -77,6 +77,11 @@ n_clusters = 3
 n_clusters = 3
 pca_components = 5
 
+[segments.x5_forest]        # causal forest для H4 (scripts/19_h4_causal_forest_x5.py)
+n_train_clients = 8000      # клиентов B1 для обучения (панель «клиент × день»)
+n_estimators = 200
+min_samples_leaf = 2000     # наблюдений «клиент × день» в листе
+
 [uplift]
 folds = 5
 seed = 0

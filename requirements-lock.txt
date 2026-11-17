@@ -1,5 +1,6 @@
 # Точные версии, на которых получены результаты в reports/results (Python 3.13).
 # Установка: pip install -r requirements-lock.txt && pip install -e . --no-deps
+econml==0.17.0
 holidays==0.106
 lightgbm==4.7.0
 matplotlib==3.11.2

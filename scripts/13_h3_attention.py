@@ -3,6 +3,9 @@
 Внимание — остаток логарифма суточных просмотров статьи «Геомагнитная буря» после вычитания
 эффектов «месяц × год», дня недели и праздников; плацебо — статья «Солнечная вспышка».
 
+Проверки устойчивости реакции на прогноз: вчерашняя и завтрашняя буря, сила бури (Kp max),
+только спокойные дни. Модерация требует банковских данных.
+
 Результаты: reports/results/attention_response.csv, h3_attention_moderation.csv
 """
 
@@ -13,10 +16,68 @@ import pandas as pd
 import statsmodels.api as sm
 
 from geomag.config import load_config
-from geomag.datasets import bank_panel, load_forecasts, load_wikipedia, log_count
+from geomag.datasets import (
+    bank_available,
+    bank_dates,
+    bank_panel,
+    load_context,
+    load_forecasts,
+    load_wikipedia,
+    log_count,
+)
 from geomag.forecast import forecast_series
 from geomag.inference import calendar_controls, monthly_fe_controls
 from geomag.io import save_table
+
+# спецификация -> регрессоры помимо прогноза
+ATTENTION_SPECS = {
+    "базовая: буря + прогноз": ["storm"],
+    "+ буря вчера": ["storm", "storm_lag1"],
+    "+ буря вчера и завтра": ["storm", "storm_lag1", "storm_lead1"],
+    "+ сила бури (Kp max сегодня и вчера), буря завтра": ["kp_max", "kp_lag1", "storm_lead1"],
+    "только спокойные дни (нет бури сегодня и вчера)": ["storm_lead1"],
+}
+
+
+def attention_response(frame: pd.DataFrame, base: np.ndarray, articles: list[str]) -> pd.DataFrame:
+    """Реакция внимания на бурю и прогноз; проверки на вчерашнюю бурю, силу бури и спокойные дни.
+
+    Прогноз NOAA во многом повторяет вчерашнюю обстановку (персистентность), поэтому реакцию на
+    прогноз нужно отделить от запаздывающей реакции на уже прошедшую бурю.
+    """
+    d = frame.assign(
+        storm_lag1=frame.storm.shift(1),
+        storm_lead1=frame.storm.shift(-1),
+        kp_lag1=frame.kp_max.shift(1),
+    )
+
+    def attention(views: pd.Series) -> pd.Series:
+        """Остаток ln(просмотров) после календарных контролей."""
+        res = sm.OLS(np.log(views.to_numpy()), sm.add_constant(base)).fit()
+        return pd.Series(res.resid, index=d.index)
+
+    labels = {articles[0]: "Геомагнитная буря", articles[1]: "Солнечная вспышка (плацебо-статья)"}
+    d = d.assign(**{f"A_{i}": attention(d[a]) for i, a in enumerate(articles)})
+    d = d.dropna(subset=["pa1", "storm_lag1", "storm_lead1", "kp_lag1"])
+    rows = []
+    for spec, regressors in ATTENTION_SPECS.items():
+        sub = d[(d.storm == 0) & (d.storm_lag1 == 0)] if spec.startswith("только") else d
+        x = sm.add_constant(sub[regressors].assign(pa1=sub.pa1 / 10).astype(float))
+        for i, article in enumerate(articles):
+            res = sub[f"A_{i}"]
+            fit = sm.OLS(res, x).fit(cov_type="HAC", cov_kwds={"maxlags": 7})
+            rows.append(
+                {
+                    "spec": spec,
+                    "article": labels[article],
+                    "n": len(sub),
+                    "b_storm": fit.params.get("storm", np.nan),
+                    "se_storm": fit.bse.get("storm", np.nan),
+                    "b_forecast_per10": fit.params["pa1"],
+                    "se_forecast": fit.bse["pa1"],
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def main() -> None:
@@ -24,40 +85,26 @@ def main() -> None:
     inf, fcfg = cfg["inference"], cfg["forecast"]
     weather = inf["weather_controls"]
     articles = cfg["wikipedia"]["articles"]
-    _, series, frame = bank_panel(cfg)
-    dates = frame.index
+    dates = bank_dates(cfg)  # окно 2018-01-01 … 2022-08-15; банковские данные не нужны
+    frame = load_context().reindex(dates)
     frame = frame.assign(pa1=forecast_series(load_forecasts(), dates, fcfg["horizon_days"]))
     frame = frame.join(load_wikipedia()[articles])
     base = monthly_fe_controls(dates, calendar_controls(frame))  # без локдауна и погоды
+    response = attention_response(frame, base, articles)
+    save_table(response, "attention_response")
+    with pd.option_context("display.width", 200):
+        print(response.round(3).to_string())
+
+    if not bank_available():
+        print("банковских данных нет: модерация по вниманию не пересчитана")
+        return
+    _, series, _ = bank_panel(cfg)
 
     def attention(views: pd.Series) -> pd.Series:
-        """Остаток ln(просмотров) после календарных контролей."""
         res = sm.OLS(np.log(views.to_numpy()), sm.add_constant(base)).fit()
         return pd.Series(res.resid, index=dates)
 
     frame["A"] = attention(frame[articles[0]])
-    frame["A_placebo"] = attention(frame[articles[1]])
-    rows = []
-    for label, col in [
-        ("Геомагнитная буря", "A"),
-        ("Солнечная вспышка (плацебо-статья)", "A_placebo"),
-    ]:
-        d = frame.dropna(subset=["pa1"])
-        x = sm.add_constant(np.column_stack([d.storm.to_numpy(), d.pa1.to_numpy() / 10]))
-        res = sm.OLS(d[col].to_numpy(), x).fit(cov_type="HAC", cov_kwds={"maxlags": 7})
-        rows.append(
-            {
-                "article": label,
-                "b_storm": res.params[1],
-                "se_storm": res.bse[1],
-                "b_forecast_per10": res.params[2],
-                "se_forecast": res.bse[2],
-            }
-        )
-    response = pd.DataFrame(rows)
-    save_table(response, "attention_response")
-    print(response.round(3).to_string())
-
     # модерация: эффект «ожидания» (прогноз без бури) в верхней трети внимания против остальных
     ctrl = monthly_fe_controls(
         dates,
