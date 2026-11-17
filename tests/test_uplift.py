@@ -8,6 +8,7 @@ from geomag.uplift import (
     LEARNERS,
     ate_and_se,
     balance_table,
+    class_transform_target,
     gain_curve,
     incremental_gain,
     run_experiment,
@@ -102,3 +103,16 @@ def test_run_experiment_learns_the_heterogeneity(experiment):
     assert out["summary"].n.iloc[0] == len(y)
     curves = out["curves"]
     assert curves.phi.between(0, 1).all() and set(curves.model) == set(LEARNERS) | {"Random"}
+
+
+def test_class_transform_weights_recover_uplift_under_unbalanced_assignment():
+    # доля воздействия 75 %: без весов 2P(Z=1)-1 смещено, с весами равно p1 - p0
+    rng = np.random.default_rng(1)
+    n, p1, p0 = 400_000, 0.30, 0.20
+    t = (rng.random(n) < 0.75).astype(int)
+    y = np.where(t == 1, rng.random(n) < p1, rng.random(n) < p0).astype(int)
+    z, w = class_transform_target(t, y)
+    weighted = 2 * np.average(z, weights=w) - 1
+    unweighted = 2 * z.mean() - 1
+    assert weighted == pytest.approx(p1 - p0, abs=0.005)
+    assert abs(unweighted - (p1 - p0)) > 0.1

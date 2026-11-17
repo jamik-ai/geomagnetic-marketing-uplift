@@ -19,6 +19,7 @@ from geomag.config import load_config, window
 from geomag.datasets import bank_dates, bank_panel, load_context, log_count
 from geomag.inference import (
     block_permutation_test,
+    calendar_controls,
     cumulative_effect,
     fit_hac,
     lag_matrix,
@@ -37,7 +38,7 @@ def main() -> None:
     daily_mcc, series, frame = bank_panel(cfg)
     dates = bank_dates(cfg)
     ctrl = monthly_fe_controls(
-        dates, frame.holiday, tuple(window(cfg, "lockdown")), frame[weather].to_numpy()
+        dates, calendar_controls(frame), tuple(window(cfg, "lockdown")), frame[weather].to_numpy()
     )
     blocks = dates.to_period("M")
     storm = frame.storm.to_numpy(dtype=float)

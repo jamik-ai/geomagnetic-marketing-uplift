@@ -53,6 +53,7 @@ def main() -> None:
         str(units.index.min().date()),
         str(units.index.max().date()),
         cfg["storm"]["kp_threshold"],
+        utc_offset_hours=cfg["storm"]["m5_utc_offset_hours"],
     ).reindex(units.index)
     us = holidays.US(years=range(units.index.year.min(), units.index.year.max() + 1))
     holiday = np.array([int(d in us) for d in units.index], dtype=float)

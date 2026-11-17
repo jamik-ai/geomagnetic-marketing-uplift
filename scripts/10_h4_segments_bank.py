@@ -11,7 +11,7 @@ import pandas as pd
 from geomag.channels import get_channels
 from geomag.config import load_config, window
 from geomag.datasets import bank_dates, load_context
-from geomag.inference import monthly_fe_controls
+from geomag.inference import calendar_controls, monthly_fe_controls
 from geomag.io import save_table
 from geomag.paths import get_paths
 from geomag.segments import (
@@ -44,7 +44,7 @@ def main() -> None:
     dates = bank_dates(cfg)
     frame = load_context().reindex(dates)
     ctrl_full = monthly_fe_controls(
-        dates, frame.holiday, tuple(window(cfg, "lockdown")), frame[weather].to_numpy()
+        dates, calendar_controls(frame), tuple(window(cfg, "lockdown")), frame[weather].to_numpy()
     )
     storm = frame.storm.to_numpy(dtype=float)
     rows = []

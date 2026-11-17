@@ -33,6 +33,21 @@ def ate_and_se(t: np.ndarray, y: np.ndarray) -> tuple[float, float]:
     return float(ate), float(se)
 
 
+def class_transform_target(t: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Цель и веса трансформации класса (Jaskowski–Jaroszewicz) при любой доле воздействия.
+
+    ``Z = 1{T == Y}``. Без весов ``2 P(Z=1|x) - 1 = tau(x)`` только при доле воздействия 0,5; при
+    доле ``e != 0,5`` модель смешивает uplift со склонностью к покупке. Веса ``0,5/e`` для группы
+    воздействия и ``0,5/(1-e)`` для контроля выравнивают группы, и тогда
+    ``2 P_w(Z=1|x) - 1 = p1(x) - p0(x) = tau(x)``.
+    """
+    t = np.asarray(t).astype(int)
+    e = t.mean()
+    z = (t == np.asarray(y).astype(int)).astype(int)
+    w = np.where(t == 1, 0.5 / e, 0.5 / (1.0 - e))
+    return z, w
+
+
 def balance_table(x: pd.DataFrame, t: np.ndarray) -> pd.DataFrame:
     """Стандартизованные разности средних признаков между группами (проверка рандомизации)."""
     rows = []
@@ -74,7 +89,8 @@ def out_of_fold_scores(
         m0 = lgb.LGBMClassifier(**params).fit(xt[tt == 0], yt[tt == 0])
         scores["T-learner"][te] = m1.predict_proba(xe)[:, 1] - m0.predict_proba(xe)[:, 1]
         # Трансформация класса (Jaskowski–Jaroszewicz)
-        ct = lgb.LGBMClassifier(**params).fit(xt, (tt == yt).astype(int))
+        z, w = class_transform_target(tt, yt)
+        ct = lgb.LGBMClassifier(**params).fit(xt, z, sample_weight=w)
         scores["Class-transform"][te] = 2 * ct.predict_proba(xe)[:, 1] - 1
         # X-learner (Künzel et al.): имитированные эффекты и взвешивание по доле воздействия
         p1, p0 = m1.predict_proba(xt)[:, 1], m0.predict_proba(xt)[:, 1]
@@ -147,6 +163,12 @@ def ranking_table(
     return pd.DataFrame(rows)
 
 
+def half_split(n: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """Случайное деление индексов ``0..n-1`` на половину для выбора и половину для оценки."""
+    perm = rng.permutation(n)
+    return np.sort(perm[: n // 2]), np.sort(perm[n // 2 :])
+
+
 def profit_table(
     scores: dict[str, np.ndarray],
     best: str,
@@ -158,24 +180,27 @@ def profit_table(
     dataset: str,
     ate: float,
     phis: np.ndarray | None = None,
+    split: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> pd.DataFrame:
     """Прибыль адресной рассылки против массовой при затратах ``c/m`` из ``ratios``.
 
-    Оптимальная доля охвата ``phi*`` максимизирует ``IG(phi) - (c/m) phi`` по точечной оценке;
-    доверительный интервал прироста над массовой рассылкой — бутстреп при фиксированных модели и
-    ``phi*`` (оценки получены вне обучающей выборки; модель и охват выбираются по тем же данным,
-    поэтому интервалы слегка оптимистичны).
+    Клиенты делятся на две непересекающиеся половины ``split = (sel, ev)``. На ``sel`` выбирается
+    оптимальная доля охвата ``phi*``, максимизирующая ``IG(phi) - (c/m) phi``; прибыль, прирост над
+    массовой рассылкой и его бутстреп-интервал считаются только на ``ev``. Так выбор охвата не
+    завышает оценку прироста (оценки uplift получены вне обучающей выборки кросс-валидацией).
     """
     phis = np.linspace(0.02, 1, 50) if phis is None else phis
-    n = len(y)
+    sel, ev = split if split is not None else half_split(len(y), rng)
+    ate_ev = float(y[ev][t[ev] == 1].mean() - y[ev][t[ev] == 0].mean())
     rows = []
     for ratio in ratios:
-        profit = [incremental_gain(scores[best], t, y, p) - ratio * p for p in phis]
-        i = int(np.argmax(profit))
-        mass = ate - ratio
+        profit_sel = [incremental_gain(scores[best], t, y, p, sel) - ratio * p for p in phis]
+        i = int(np.argmax(profit_sel))
+        targeted = incremental_gain(scores[best], t, y, phis[i], ev) - ratio * phis[i]
+        mass = ate_ev - ratio
         gains = []
         for _ in range(n_boot):
-            ix = rng.integers(0, n, n)
+            ix = ev[rng.integers(0, len(ev), len(ev))]
             ate_b = y[ix][t[ix] == 1].mean() - y[ix][t[ix] == 0].mean()
             targeted_b = incremental_gain(scores[best], t, y, phis[i], ix) - ratio * phis[i]
             gains.append(targeted_b - (ate_b - ratio))
@@ -187,8 +212,8 @@ def profit_table(
                 "c_over_ate": ratio / ate,
                 "opt_phi": phis[i],
                 "mass_profit": mass,
-                "targeted_profit": profit[i],
-                "gain": profit[i] - mass,
+                "targeted_profit": targeted,
+                "gain": targeted - mass,
                 "gain_ci_lo": np.percentile(gains, 2.5),
                 "gain_ci_hi": np.percentile(gains, 97.5),
             }
@@ -233,12 +258,18 @@ def run_experiment(
     rng = np.random.default_rng(seed)
     scores["Random"] = rng.random(n)
     ranking = ranking_table(scores, t, y, rng, section["bootstrap_qini"], name)
-    best = ranking[ranking.model != "Random"].set_index("model").qini_auc.round(4).idxmax()
+    # модель и охват выбираются на одной половине клиентов, прибыль оценивается на другой
+    from sklift.metrics import qini_auc_score
+
+    sel, ev = half_split(n, rng)
+    best = max(LEARNERS, key=lambda m: qini_auc_score(y[sel], scores[m][sel], t[sel]))
     if "cost_ratio_c_over_m" in section:
         ratios = section["cost_ratio_c_over_m"]
     else:
         ratios = [mult * ate for mult in section["cost_ratio_c_over_ate"]]
-    profit = profit_table(scores, best, t, y, rng, ratios, section["bootstrap_profit"], name, ate)
+    profit = profit_table(
+        scores, best, t, y, rng, ratios, section["bootstrap_profit"], name, ate, split=(sel, ev)
+    )
     grid = np.linspace(0.01, 1.0, 100)
     curves = pd.concat(
         [

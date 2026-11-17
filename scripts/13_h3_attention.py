@@ -15,7 +15,7 @@ import statsmodels.api as sm
 from geomag.config import load_config
 from geomag.datasets import bank_panel, load_forecasts, load_wikipedia, log_count
 from geomag.forecast import forecast_series
-from geomag.inference import monthly_fe_controls
+from geomag.inference import calendar_controls, monthly_fe_controls
 from geomag.io import save_table
 
 
@@ -28,7 +28,7 @@ def main() -> None:
     dates = frame.index
     frame = frame.assign(pa1=forecast_series(load_forecasts(), dates, fcfg["horizon_days"]))
     frame = frame.join(load_wikipedia()[articles])
-    base = monthly_fe_controls(dates, frame.holiday)  # без локдауна и погоды
+    base = monthly_fe_controls(dates, calendar_controls(frame))  # без локдауна и погоды
 
     def attention(views: pd.Series) -> pd.Series:
         """Остаток ln(просмотров) после календарных контролей."""
@@ -60,7 +60,10 @@ def main() -> None:
 
     # модерация: эффект «ожидания» (прогноз без бури) в верхней трети внимания против остальных
     ctrl = monthly_fe_controls(
-        dates, frame.holiday, tuple(cfg["windows"]["lockdown"]), frame[weather].to_numpy()
+        dates,
+        calendar_controls(frame),
+        tuple(cfg["windows"]["lockdown"]),
+        frame[weather].to_numpy(),
     )
     d = frame.assign(off=log_count(series["offline"].n), on=log_count(series["online"].n))
     d["diff"] = d.on - d.off

@@ -13,7 +13,12 @@ import pandas as pd
 
 from geomag.config import load_config, window
 from geomag.datasets import bank_panel, load_short_series, log_count
-from geomag.inference import block_permutation_distribution, daily_design, monthly_fe_controls
+from geomag.inference import (
+    block_permutation_distribution,
+    calendar_controls,
+    daily_design,
+    monthly_fe_controls,
+)
 from geomag.io import save_table
 from geomag.power import estimate_noise, mde, monte_carlo_null, monte_carlo_p, simulate_power
 
@@ -48,7 +53,10 @@ def main() -> None:
 
     _, series, frame = bank_panel(cfg)
     ctrl = monthly_fe_controls(
-        frame.index, frame.holiday, tuple(window(cfg, "lockdown")), frame[weather].to_numpy()
+        frame.index,
+        calendar_controls(frame),
+        tuple(window(cfg, "lockdown")),
+        frame[weather].to_numpy(),
     )
     off, on = log_count(series["offline"].n), log_count(series["online"].n)
     bank_y = {

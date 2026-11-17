@@ -18,6 +18,7 @@ NOAA_RSGA_URL = (
     "https://www.ngdc.noaa.gov/stp/space-weather/swpc-products/daily_reports/"
     "reports_solar_geophysical_activity/{year}/{month:02d}/{year}{month:02d}{day:02d}RSGA.txt"
 )
+PRODUCTION_CALENDAR_URL = "https://xmlcalendar.ru/data/ru/{year}/calendar.xml"
 OPEN_METEO_URL = "https://archive-api.open-meteo.com/v1/archive"
 WIKIMEDIA_URL = (
     "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/"
@@ -70,6 +71,14 @@ SOURCES: tuple[Source, ...] = (
         "weather/",
         "https://open-meteo.com/en/docs/historical-weather-api",
         "Бесплатный API с суточным лимитом запросов; данные CC BY 4.0.",
+    ),
+    Source(
+        "calendar",
+        "Производственный календарь РФ (xmlcalendar.ru)",
+        "public",
+        "calendar/",
+        "https://xmlcalendar.ru/",
+        "Праздники, переносы выходных и нерабочие дни по указам (2020, 2021); по файлу на год.",
     ),
     Source(
         "wikipedia",

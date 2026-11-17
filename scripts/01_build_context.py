@@ -19,7 +19,16 @@ def main() -> None:
     )
     start, end = window(cfg, "context")
     storm = cfg["storm"]
-    ctx = build_context(kp3, weather, start, end, storm["kp_threshold"], storm["kp_threshold_g1"])
+    ctx = build_context(
+        kp3,
+        weather,
+        start,
+        end,
+        storm["kp_threshold"],
+        storm["kp_threshold_g1"],
+        storm["utc_offset_hours"],
+        paths.raw / "calendar",
+    )
     out = paths.processed / "context_daily.csv"
     ctx.to_csv(out)
     print(

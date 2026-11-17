@@ -29,6 +29,7 @@ from .sources import (
     M5_URL,
     NOAA_RSGA_URL,
     OPEN_METEO_URL,
+    PRODUCTION_CALENDAR_URL,
     SKLIFT_S3,
     SOURCES,
     USER_AGENT,
@@ -229,6 +230,25 @@ def fetch_weather(
     return rep
 
 
+def fetch_calendar(raw: Path, start: str, end: str, force: bool = False) -> Report:
+    """Производственный календарь РФ: по XML-файлу на каждый год окна."""
+    rep = Report("calendar")
+    session = _session()
+    for year in range(int(start[:4]), int(end[:4]) + 1):
+        dest = raw / "calendar" / f"{year}.xml"
+        if dest.exists() and not force:
+            rep.skipped.append(dest.name)
+            continue
+        fetch(
+            session,
+            PRODUCTION_CALENDAR_URL.format(year=year),
+            dest,
+            verify=lambda p: b"<calendar" in p.read_bytes()[:500],
+        )
+        rep.downloaded.append(dest.name)
+    return rep
+
+
 def fetch_wikipedia(
     raw: Path, project: str, articles: Iterable[str], start: str, end: str, force: bool = False
 ) -> Report:
@@ -363,6 +383,8 @@ def _run_source(key: str, cfg: dict, raw: Path, force: bool) -> Report:
         return fetch_weather(
             raw, cfg["weather"]["cities"], cfg["weather"]["variables"], ctx_start, ctx_end, force
         )
+    if key == "calendar":
+        return fetch_calendar(raw, ctx_start, ctx_end, force)
     if key == "wikipedia":
         return fetch_wikipedia(
             raw,

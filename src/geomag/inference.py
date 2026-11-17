@@ -33,6 +33,15 @@ def spline_trend(n: int, df: int) -> np.ndarray:
     return basis.to_numpy()[:, 1:]
 
 
+CALENDAR_COLUMNS = ("holiday", "workday_weekend")
+
+
+def calendar_controls(frame: pd.DataFrame) -> np.ndarray:
+    """Календарные индикаторы из ``frame``: праздник и рабочий выходной (если есть)."""
+    cols = [c for c in CALENDAR_COLUMNS if c in frame and frame[c].to_numpy().any()]
+    return frame[cols].to_numpy(dtype=float)
+
+
 def daily_design(
     frame: pd.DataFrame,
     spline_df: int,
@@ -46,7 +55,7 @@ def daily_design(
     """
     dow = pd.get_dummies(frame.index.dayofweek, prefix="dow", drop_first=True).astype(float)
     ctrl = np.column_stack(
-        [dow.to_numpy(), frame.holiday.to_numpy(), spline_trend(len(frame), spline_df)]
+        [dow.to_numpy(), calendar_controls(frame), spline_trend(len(frame), spline_df)]
         + [frame[c].to_numpy() for c in weather]
     )
     s = np.column_stack([frame[storm].shift(j).fillna(0).to_numpy() for j in range(lags + 1)])
@@ -55,15 +64,16 @@ def daily_design(
 
 def monthly_fe_controls(
     index: pd.DatetimeIndex,
-    holiday: Iterable[float],
+    holiday: Iterable[float] | np.ndarray,
     lockdown: tuple[str, str] | None = None,
     weather: np.ndarray | None = None,
 ) -> np.ndarray:
     """Спецификация (1) для длинного банковского окна: эффекты «месяц × год», день недели,
-    праздник, индикатор локдауна и погода."""
+    календарь (праздник и, если есть, рабочий выходной), индикатор локдауна и погода."""
     ym = pd.get_dummies(index.to_period("M").astype(str), drop_first=True).astype(float)
     dow = pd.get_dummies(index.dayofweek, drop_first=True).astype(float)
-    cols = [ym.to_numpy(), dow.to_numpy(), np.asarray(list(holiday), dtype=float)]
+    cal = np.asarray(holiday, dtype=float).reshape(len(index), -1)
+    cols = [ym.to_numpy(), dow.to_numpy(), cal]
     if lockdown is not None:
         cols.append(((index >= lockdown[0]) & (index <= lockdown[1])).astype(float))
     if weather is not None:

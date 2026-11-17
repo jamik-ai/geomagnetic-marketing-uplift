@@ -16,7 +16,7 @@ import statsmodels.api as sm
 from geomag.config import load_config, window
 from geomag.datasets import bank_panel, load_forecasts, load_short_series, log_count
 from geomag.forecast import forecast_series
-from geomag.inference import daily_design, monthly_fe_controls
+from geomag.inference import calendar_controls, daily_design, monthly_fe_controls
 from geomag.io import save_table
 
 
@@ -51,7 +51,10 @@ def main() -> None:
         y, storm = df[ycol].to_numpy(), df.storm.to_numpy()
         if kind == "bank":
             ctrl = monthly_fe_controls(
-                df.index, df.holiday, tuple(window(cfg, "lockdown")), df[weather].to_numpy()
+                df.index,
+                calendar_controls(df),
+                tuple(window(cfg, "lockdown")),
+                df[weather].to_numpy(),
             )
         else:
             ctrl = daily_design(df, inf["spline_df"][kind], weather)[1]

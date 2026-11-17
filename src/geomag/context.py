@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
@@ -25,12 +26,20 @@ def daily_kp(
     end: str,
     threshold: float = 4.0,
     threshold_g1: float = 5.0,
+    utc_offset_hours: int = 0,
 ) -> pd.DataFrame:
     """Суточные показатели геомагнитной активности и индикаторы бури.
 
     ``storm`` = суточный максимум Kp >= ``threshold``; ``storm_g1`` — то же для порога G1.
+    Сутки считаются по местному времени ``UTC + utc_offset_hours``: трёхчасовой интервал
+    относится к тем местным суткам, в которые он начинается (для Москвы, UTC+3, интервал
+    21–24 UTC попадает в следующие сутки). Смещение должно быть кратно трём часам.
     """
-    kp = kp3[(kp3.date >= start) & (kp3.date <= end)]
+    if utc_offset_hours % 3:
+        raise ValueError("смещение часового пояса должно быть кратно трём часам")
+    local = (kp3.date + pd.to_timedelta(kp3.hh + utc_offset_hours, unit="h")).dt.floor("D")
+    kp = kp3.assign(date=local)
+    kp = kp[(kp.date >= start) & (kp.date <= end)]
     grp = kp.groupby("date")
     out = pd.DataFrame({"kp_max": grp.Kp.max(), "kp_avg": grp.Kp.mean(), "ap_daily": grp.ap.mean()})
     out["storm"] = (out.kp_max >= threshold).astype(int)
@@ -66,12 +75,44 @@ def read_weather(
     return mean
 
 
-def calendar_features(index: pd.DatetimeIndex) -> pd.DataFrame:
-    """Праздники РФ (пакет ``holidays``), день недели и выходной."""
+def read_production_calendar(calendar_dir: str | Path, years: Iterable[int]) -> pd.DataFrame:
+    """Производственный календарь РФ (xmlcalendar.ru, файлы ``<calendar_dir>/<год>.xml``).
+
+    В файле перечислены только отклонения от обычной недели: ``t=1`` — нерабочий день
+    (праздник, перенесённый выходной, нерабочие дни по указу, в том числе весной 2020 и
+    30.10–07.11.2021), ``t=2`` — сокращённый предпраздничный, ``t=3`` — рабочий выходной.
+    """
+    rows = []
+    for year in years:
+        path = Path(calendar_dir) / f"{year}.xml"
+        if not path.exists():
+            raise FileNotFoundError(
+                f"нет производственного календаря {path}; запустите scripts/00_download_data.py"
+            )
+        for day in ET.parse(path).getroot().iter("day"):
+            month, dom = (int(v) for v in day.attrib["d"].split("."))
+            rows.append({"date": pd.Timestamp(year, month, dom), "t": int(day.attrib["t"])})
+    return pd.DataFrame(rows).set_index("date")
+
+
+def calendar_features(
+    index: pd.DatetimeIndex, calendar_dir: str | Path | None = None
+) -> pd.DataFrame:
+    """Календарь: нерабочие праздничные дни, рабочие выходные, день недели и выходной.
+
+    С ``calendar_dir`` используется производственный календарь РФ (с переносами и
+    нерабочими днями по указам); без него — праздники пакета ``holidays`` (переносов нет).
+    """
     years = range(int(index.year.min()), int(index.year.max()) + 1)
-    ru = holidays.Russia(years=years)
     out = pd.DataFrame(index=index)
-    out["holiday"] = [int(d in ru) for d in index]
+    if calendar_dir is not None:
+        cal = read_production_calendar(calendar_dir, years).t.reindex(index)
+        out["holiday"] = (cal == 1).astype(int)
+        out["workday_weekend"] = (cal == 3).astype(int)
+    else:
+        ru = holidays.Russia(years=years)
+        out["holiday"] = [int(d in ru) for d in index]
+        out["workday_weekend"] = 0
     out["dow"] = index.dayofweek
     out["weekend"] = (out.dow >= 5).astype(int)
     return out
@@ -84,10 +125,12 @@ def build_context(
     end: str,
     threshold: float = 4.0,
     threshold_g1: float = 5.0,
+    utc_offset_hours: int = 0,
+    calendar_dir: str | Path | None = None,
 ) -> pd.DataFrame:
-    """Собрать суточный контекст: Kp, погода, календарь."""
-    ctx = daily_kp(kp3, start, end, threshold, threshold_g1).join(weather)
+    """Собрать суточный контекст: Kp (сутки по местному времени), погода, календарь."""
+    ctx = daily_kp(kp3, start, end, threshold, threshold_g1, utc_offset_hours).join(weather)
     ctx["precip_pos"] = (ctx.precip > 1).astype(int)
-    ctx = ctx.join(calendar_features(ctx.index))
+    ctx = ctx.join(calendar_features(ctx.index, calendar_dir))
     ctx.index.name = "date"
     return ctx
