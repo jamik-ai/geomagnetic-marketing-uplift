@@ -60,6 +60,9 @@ def test_monthly_fe_controls_dimensions():
     )
     # 5 месячных индикаторов + 6 дней недели + праздник + локдаун + 3 погодных
     assert ctrl.shape == (len(idx), 5 + 6 + 1 + 1 + 3)
+    with_dom = monthly_fe_controls(idx, np.zeros(len(idx)), day_of_month=True)
+    # 5 месячных + 6 дней недели + праздник + 30 индикаторов числа месяца
+    assert with_dom.shape == (len(idx), 5 + 6 + 1 + 30)
 
 
 def test_hac_scalar_matches_statsmodels():

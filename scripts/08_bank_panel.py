@@ -38,13 +38,22 @@ def main() -> None:
     daily_mcc, series, frame = bank_panel(cfg)
     dates = bank_dates(cfg)
     ctrl = monthly_fe_controls(
+        dates,
+        calendar_controls(frame),
+        tuple(window(cfg, "lockdown")),
+        frame[weather].to_numpy(),
+        day_of_month=inf["bank_day_of_month_fe"],
+    )
+    ctrl_no_dom = monthly_fe_controls(
         dates, calendar_controls(frame), tuple(window(cfg, "lockdown")), frame[weather].to_numpy()
     )
     blocks = dates.to_period("M")
     storm = frame.storm.to_numpy(dtype=float)
     rows: list[dict] = []
 
-    def add(label: str, y: np.ndarray, s: np.ndarray = storm, lags: int = 0) -> None:
+    def add(
+        label: str, y: np.ndarray, s: np.ndarray = storm, lags: int = 0, ctrl: np.ndarray = ctrl
+    ) -> None:
         res = fit_hac(y, lag_matrix(s, lags), ctrl, maxlags)
         cum, cum_se = cumulative_effect(res, lags)
         _, p = block_permutation_test(
@@ -80,6 +89,10 @@ def main() -> None:
     online_robust = channel_series(daily_mcc, channels.online_robust, dates)
     add("ln_tx[online excl. 4814 telecom]", log_count(online_robust.n).to_numpy())
     add("H2 diff excl. 4814", (log_count(online_robust.n) - log_count(offline.n)).to_numpy())
+    # без эффектов числа месяца (спецификация первой версии работы)
+    add("NO DAY-OF-MONTH FE: ln_tx[all]", log_count(series["all"].n).to_numpy(), ctrl=ctrl_no_dom)
+    add("NO DAY-OF-MONTH FE: ln_tx[offline]", log_count(offline.n).to_numpy(), ctrl=ctrl_no_dom)
+    add("NO DAY-OF-MONTH FE: H2 diff", diff_n, ctrl=ctrl_no_dom)
     g1 = frame.storm_g1.to_numpy(dtype=float)
     add("ln_tx[offline], Kp>=5 (G1)", log_count(offline.n).to_numpy(), s=g1)
     add("ln_tx[online], Kp>=5 (G1)", log_count(online.n).to_numpy(), s=g1)

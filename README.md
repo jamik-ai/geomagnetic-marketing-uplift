@@ -27,10 +27,10 @@
 
 ## Главное
 
-- **Эффект бурь на потребление мал или отсутствует.** Банк: число операций в день бури выше на **2,1 %**
-  (p по перестановкам 0,055), *одинаково* в офлайн- (+2,2 %) и онлайн-каналах (+2,3 %); разность онлайн − офлайн
-  **0,06 % ± 1,6**, то есть замещения свыше ≈ 4 % нет. X5: число чеков −0,7 %, интервал ±7,9 п.п. (обнаруживаемый
-  эффект ≈ 12 %).
+- **Эффект бурь на потребление не обнаружен.** Банк: число операций в день бури выше на **2,1 %**
+  (p по перестановкам 0,045), но ряды бурь, сдвинутые на год (плацебо), дают столько же (+2,4…2,6 % в офлайне),
+  а эффект не растёт с силой бури. Разность онлайн − офлайн **−1,6 % ± 1,4**, то есть замещения свыше ≈ 4 % нет.
+  X5: число чеков −0,7 %, интервал ±7,9 п.п. (обнаруживаемый эффект ≈ 12 %).
 - **Репликация на Walmart (M5, США, 2011–2016, 397 суток бурь).** Общий объём продаж в день бури +0,5 % (p = 0,32), обнаруживаемый эффект ≈ 1,6 %: эффект на объём исключён с точностью около 2 %.
 - **Наивные находки не переживают контроль календаря.** Простое сравнение дней даёт «значимые» сдвиги в 8 MCC-категориях;
   с эффектами «месяц × год», погодой, локдауном и поправкой Бенджамини–Хохберга из 64 категорий не значима
@@ -58,11 +58,11 @@
 | | Гипотеза | Итог |
 |---|---|---|
 | **H1** | Эффект бурь сохраняется после контроля сезонности, дня недели, погоды и COVID | ❌ банк, X5, Walmart; Kion +6,9 % не значимо после калибровки |
-| **H2** | В дни бурь потребление смещается из офлайна в онлайн | ❌ разность каналов 0,06 % ± 1,6 |
+| **H2** | В дни бурь потребление смещается из офлайна в онлайн | ❌ разность каналов −1,6 % ± 1,4 |
 | **H3** | Часть эффекта вызвана прогнозом бури, а не самой бурей | ❌ прогноз без бури не влияет на потребление |
 | **H3a** | Публичный прогноз повышает внимание к буре (поведенческая, разведочная) | ✅ +12,7 % просмотров статьи за 10 п.п. вероятности, в том числе в спокойные дни; у плацебо-статьи в 7–10 раз слабее |
 | **H3b** | Эффект ожидания (прогноз) отличим от физиологии (буря) | ❌ не различимы |
-| **H4** | Отклик неоднороден по сегментам клиентов | ❌ causal forest на X5: p = 0,44; в банке p = 0,87 |
+| **H4** | Отклик неоднороден по сегментам клиентов | ❌ causal forest на X5: p = 0,44; в банке p = 0,83 |
 | **H5** | Адресное «подталкивание»: uplift-таргетинг эффективнее массовой рассылки | ✅ на X5, «Ленте» и МегаФоне |
 
 Подтверждены две поведенческие гипотезы (H3a, H5), остальные отвергнуты. H3a выделена после первых оценок, поэтому она разведочная.
@@ -229,9 +229,9 @@ randomised marketing experiments (X5, Lenta, MegaFon; 1.5 M customers). Identifi
 (month×year effects, weekday, holidays, weather, lockdown); inference uses HAC errors and **randomisation tests**
 (storm indicator permuted within calendar months), validated by a **power simulation**.
 
-**Findings.** (1) Storm-day effects on consumption are small or absent: +2.1 % operations in the bank data (p = 0.055),
-equal in offline (+2.2 %) and online (+2.3 %) channels; the online−offline difference is 0.06 % ± 1.6, so substitution
-above ≈ 4 % is ruled out. X5 receipts: −0.4 % (minimum detectable effect ≈ 11 %). (2) "Significant" shifts in 8 MCC
+**Findings.** (1) No storm-day effect on consumption: +2.1 % operations in the bank data (p = 0.045), but storm series shifted
+by a year (placebo) give the same estimate and there is no dose response; the online−offline difference is −1.6 % ± 1.4,
+so substitution above ≈ 4 % is ruled out. X5 receipts: −0.4 % (minimum detectable effect ≈ 11 %). (2) "Significant" shifts in 8 MCC
 categories from a naive storm-vs-quiet comparison vanish with controls and multiple-testing correction (0 of 64).
 (3) Kion streaming time is +6.9 % on storm days, not significant after simulation calibration (p = 0.09) and Holm correction (0.14); it starts the day before the storm.
 (4) The NOAA forecast discriminates storms moderately (AUC 0.775); the forecast has no effect on consumption, although public attention (Wikipedia views) responds to it (+12.7 % per 10 pp,

@@ -111,6 +111,7 @@ def main() -> None:
         calendar_controls(frame),
         tuple(cfg["windows"]["lockdown"]),
         frame[weather].to_numpy(),
+        day_of_month=inf["bank_day_of_month_fe"],
     )
     d = frame.assign(off=log_count(series["offline"].n), on=log_count(series["online"].n))
     d["diff"] = d.on - d.off

@@ -44,7 +44,11 @@ def main() -> None:
     dates = bank_dates(cfg)
     frame = load_context().reindex(dates)
     ctrl_full = monthly_fe_controls(
-        dates, calendar_controls(frame), tuple(window(cfg, "lockdown")), frame[weather].to_numpy()
+        dates,
+        calendar_controls(frame),
+        tuple(window(cfg, "lockdown")),
+        frame[weather].to_numpy(),
+        day_of_month=inf["bank_day_of_month_fe"],
     )
     storm = frame.storm.to_numpy(dtype=float)
     rows = []

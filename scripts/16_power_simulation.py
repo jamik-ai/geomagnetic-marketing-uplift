@@ -58,6 +58,7 @@ def main() -> None:
             calendar_controls(frame),
             tuple(window(cfg, "lockdown")),
             frame[weather].to_numpy(),
+            day_of_month=inf["bank_day_of_month_fe"],
         )
         off, on = log_count(series["offline"].n), log_count(series["online"].n)
         bank_y = {

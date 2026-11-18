@@ -57,6 +57,7 @@ def main() -> None:
                 calendar_controls(df),
                 tuple(window(cfg, "lockdown")),
                 df[weather].to_numpy(),
+                day_of_month=inf["bank_day_of_month_fe"],
             )
         else:
             ctrl = daily_design(df, inf["spline_df"][kind], weather)[1]

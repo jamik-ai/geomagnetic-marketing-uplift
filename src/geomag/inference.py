@@ -67,9 +67,14 @@ def monthly_fe_controls(
     holiday: Iterable[float] | np.ndarray,
     lockdown: tuple[str, str] | None = None,
     weather: np.ndarray | None = None,
+    day_of_month: bool = False,
 ) -> np.ndarray:
     """Спецификация (1) для длинного банковского окна: эффекты «месяц × год», день недели,
-    календарь (праздник и, если есть, рабочий выходной), индикатор локдауна и погода."""
+    календарь (праздник и, если есть, рабочий выходной), индикатор локдауна и погода.
+
+    ``day_of_month`` добавляет фиксированные эффекты числа месяца: зарплаты и авансы приходят в
+    определённые числа, а перестановки бурь внутри месяца эту структуру не сохраняют.
+    """
     ym = pd.get_dummies(index.to_period("M").astype(str), drop_first=True).astype(float)
     dow = pd.get_dummies(index.dayofweek, drop_first=True).astype(float)
     cal = np.asarray(holiday, dtype=float).reshape(len(index), -1)
@@ -78,6 +83,8 @@ def monthly_fe_controls(
         cols.append(((index >= lockdown[0]) & (index <= lockdown[1])).astype(float))
     if weather is not None:
         cols.append(np.asarray(weather, dtype=float))
+    if day_of_month:
+        cols.append(pd.get_dummies(index.day, drop_first=True).astype(float).to_numpy())
     return np.column_stack(cols)
 
 

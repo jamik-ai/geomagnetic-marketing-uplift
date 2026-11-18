@@ -24,6 +24,7 @@ weather_controls = ["temp", "precip", "pressure"]
 event_study_leads_lags = [-3, 5]
 placebo_shifts_days = [364, 365, 371]
 mcc_min_transactions = 20000    # порог для MCC-таблицы
+bank_day_of_month_fe = true     # эффекты числа месяца в банковской спецификации (зарплатные дни)
 
 [inference.hac_maxlags]
 x5 = 7
