@@ -1,4 +1,4 @@
 dataset,best_model,c_over_m,c_over_ate,opt_phi,mass_profit,targeted_profit,gain,gain_ci_lo,gain_ci_hi
-megafon,T-learner,0.01238,0.25,0.66,0.03701,0.07875,0.04173,0.03962,0.04317
-megafon,T-learner,0.02476,0.5,0.62,0.02463,0.0708,0.04617,0.04447,0.04792
-megafon,T-learner,0.04952,1.0,0.54,-0.00013,0.05576,0.05588,0.05397,0.05741
+megafon,T-learner,0.01238,0.25,0.64,0.03737,0.0787,0.04133,0.03952,0.04346
+megafon,T-learner,0.02476,0.5,0.64,0.02499,0.07078,0.04579,0.04386,0.04735
+megafon,T-learner,0.04952,1.0,0.52,0.00023,0.05527,0.05503,0.05297,0.05719

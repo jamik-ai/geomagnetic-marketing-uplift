@@ -169,12 +169,22 @@ def x5_uplift_data(path_dir: Path | None = None) -> tuple[pd.DataFrame, np.ndarr
     return d[features], d.treatment_flg.to_numpy(), d.target.to_numpy()
 
 
+def read_csv_compact(path: Path, chunksize: int = 100_000) -> pd.DataFrame:
+    """Read a large CSV in chunks, downcasting float64 to float32 (halves peak memory)."""
+    parts = []
+    for chunk in pd.read_csv(path, chunksize=chunksize):
+        floats = chunk.select_dtypes("float64").columns
+        parts.append(chunk.astype(dict.fromkeys(floats, "float32")))
+    return pd.concat(parts, ignore_index=True)
+
+
 def lenta_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     """Эксперимент «Ленты»: признаки, воздействие (группа test), отклик response_att."""
-    d = pd.read_csv(get_paths().raw / "uplift" / "lenta_dataset.csv.gz")
+    d = read_csv_compact(get_paths().raw / "uplift" / "lenta_dataset.csv.gz")
     t = (d.group == "test").astype(int).to_numpy()
     y = d.response_att.to_numpy()
     x = d.drop(columns=["group", "response_att"])
+    del d
     for col in x.select_dtypes("object").columns:
         x[col] = x[col].astype("category")
     return x, t, y
@@ -182,6 +192,6 @@ def lenta_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
 
 def megafon_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     """Эксперимент МегаФона: 50 анонимных признаков, воздействие, конверсия."""
-    d = pd.read_csv(get_paths().raw / "uplift" / "megafon_dataset.csv.gz")
+    d = read_csv_compact(get_paths().raw / "uplift" / "megafon_dataset.csv.gz")
     t = (d.treatment_group == "treatment").astype(int).to_numpy()
     return d.drop(columns=["treatment_group", "conversion"]), t, d.conversion.to_numpy()

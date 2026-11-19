@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-LEARNERS = ("S-learner", "T-learner", "Class-transform", "X-learner")
+LEARNERS = ("S-learner", "T-learner", "Class-transform", "X-learner", "DR-learner", "R-learner")
 
 
 def lgbm_params(learning: dict[str, Any], seed: int = 0) -> dict[str, Any]:
@@ -70,7 +70,11 @@ def out_of_fold_scores(
     seed: int = 0,
     on_fold: Callable[[int], None] | None = None,
 ) -> dict[str, np.ndarray]:
-    """Оценки uplift четырёх метаобучателей вне обучающей выборки (стратифицированная CV)."""
+    """Оценки uplift метаобучателей вне обучающей выборки (стратифицированная CV).
+
+    DR- и R-learner используют модели первого шага с кросс-фиттингом внутри обучающего фолда
+    (2 части), а доля воздействия ``e`` известна по дизайну эксперимента.
+    """
     import lightgbm as lgb  # импорт отложен: тяжёлая зависимость нужна не всем
     from sklearn.model_selection import StratifiedKFold
 
@@ -98,9 +102,35 @@ def out_of_fold_scores(
         r0 = lgb.LGBMRegressor(**params).fit(xt[tt == 0], p1[tt == 0] - yt[tt == 0])
         e = tt.mean()
         scores["X-learner"][te] = e * r0.predict(xe) + (1 - e) * r1.predict(xe)
+        # DR-learner (Kennedy): регрессия AIPW-псевдоисхода на признаки
+        mu1, mu0, m = cross_fit_nuisances(xt, tt, yt, params, seed)
+        pseudo = mu1 - mu0 + tt * (yt - mu1) / e - (1 - tt) * (yt - mu0) / (1 - e)
+        dr = lgb.LGBMRegressor(**params).fit(xt, pseudo)
+        scores["DR-learner"][te] = dr.predict(xe)
+        # R-learner (Nie–Wager): остатки Робинсона, цель (Y - m) / (T - e) с весами (T - e)^2
+        t_res = tt - e
+        rl = lgb.LGBMRegressor(**params).fit(xt, (yt - m) / t_res, sample_weight=t_res**2)
+        scores["R-learner"][te] = rl.predict(xe)
         if on_fold:
             on_fold(fold)
     return scores
+
+
+def cross_fit_nuisances(
+    x: pd.DataFrame, t: np.ndarray, y: np.ndarray, params: dict[str, Any], seed: int = 0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Оценки ``E[Y|X,T=1]``, ``E[Y|X,T=0]`` и ``E[Y|X]`` вне обучающей части (2 части)."""
+    import lightgbm as lgb
+    from sklearn.model_selection import StratifiedKFold
+
+    mu1, mu0, m = np.zeros(len(y)), np.zeros(len(y)), np.zeros(len(y))
+    parts = StratifiedKFold(2, shuffle=True, random_state=seed + 1).split(x, t * 2 + y)
+    for a, b in parts:
+        xa, ta, ya, xb = x.iloc[a], t[a], y[a], x.iloc[b]
+        mu1[b] = lgb.LGBMClassifier(**params).fit(xa[ta == 1], ya[ta == 1]).predict_proba(xb)[:, 1]
+        mu0[b] = lgb.LGBMClassifier(**params).fit(xa[ta == 0], ya[ta == 0]).predict_proba(xb)[:, 1]
+        m[b] = lgb.LGBMClassifier(**params).fit(xa, ya).predict_proba(xb)[:, 1]
+    return mu1, mu0, m
 
 
 def incremental_gain(
