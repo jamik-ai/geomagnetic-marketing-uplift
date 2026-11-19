@@ -46,6 +46,18 @@ SCHEMA = {
         "wald_p_equal",
     ],
     "h4_x5_cate_importance": ["feature", "importance"],
+    "ablation_controls": [
+        "dataset",
+        "outcome",
+        "step",
+        "controls",
+        "beta_pct",
+        "se_iid_pct",
+        "se_hac_pct",
+        "p_iid",
+        "p_hac",
+        "p_perm",
+    ],
     "noaa_forecast_skill": ["h", "score", "auc_vs_storm", "n", "storm_rate"],
     "noaa_forecast_roc": ["h", "fpr", "tpr"],
     "h3_noaa_2x2": [

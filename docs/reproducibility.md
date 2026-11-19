@@ -29,6 +29,7 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 8 | `08_bank_panel.py` | банк | `bank_h1_h2.csv`, `bank_mcc_table.csv` | ≈ 1 мин |
 | 9 | `09_h4_segments_x5.py` | чеки X5 | `h4_*.csv` | ≈ 3 мин |
 | 19 | `19_h4_causal_forest_x5.py` | чеки X5 | `h4_x5_cate_*.csv` | ≈ 10 мин |
+| 20 | `20_ablation_controls.py` | ряды X5, Kion, M5, банк | `ablation_controls.csv` | ≈ 2 мин |
 | 10 | `10_h4_segments_bank.py` | банк (CSV) | `bank_h4_*.csv` | ≈ 6 мин |
 | 11 | `11_noaa_forecast.py` | отчёты RSGA | `processed/noaa_forecast_long.csv`, `noaa_forecast_*.csv` | секунды |
 | 12 | `12_h3_forecast_vs_fact.py` | ряды + прогноз | `h3_noaa_*.csv` | секунды |

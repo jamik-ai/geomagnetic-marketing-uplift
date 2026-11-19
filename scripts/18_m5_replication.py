@@ -16,6 +16,7 @@ import pandas as pd
 
 from geomag.config import load_config
 from geomag.context import daily_kp, read_kp_3hourly
+from geomag.datasets import m5_daily_units
 from geomag.inference import (
     block_permutation_distribution,
     fit_hac,
@@ -26,27 +27,10 @@ from geomag.paths import get_paths
 from geomag.power import estimate_noise, mde, monte_carlo_null, monte_carlo_p, simulate_power
 
 
-def daily_units() -> pd.DataFrame:
-    """Суточные продажи (шт.): all, штаты (CA, TX, WI) и категории (FOODS, HOBBIES, HOUSEHOLD)."""
-    raw = get_paths().raw / "m5" / "m5.parquet"
-    df = pd.read_parquet(raw, columns=["timestamp", "target", "cat_id", "state_id"])
-    dates = pd.DatetimeIndex(sorted({t for ts in df.timestamp for t in (ts[0], ts[-1])}))
-    dates = pd.date_range(dates.min(), dates.max(), freq="D")
-    units = np.zeros((len(df), len(dates)))
-    for i, (ts, tg) in enumerate(zip(df.timestamp, df.target, strict=True)):
-        start = dates.get_loc(pd.Timestamp(ts[0]))  # ряды выровнены по датам, пропуски — нули
-        units[i, start : start + len(tg)] = tg
-    out = {"all": units.sum(axis=0)}
-    for col in ("state_id", "cat_id"):
-        for key in sorted(df[col].unique()):
-            out[key] = units[(df[col] == key).to_numpy()].sum(axis=0)
-    return pd.DataFrame(out, index=dates)
-
-
 def main() -> None:
     cfg = load_config()
     inf, pw = cfg["inference"], cfg["power"]
-    units = daily_units()
+    units = m5_daily_units()
     units = units[units["all"] > 0.2 * units["all"].median()]  # закрытые дни
     kp = daily_kp(
         read_kp_3hourly(get_paths().raw / "kp" / "Kp_ap_since_1932.txt"),
