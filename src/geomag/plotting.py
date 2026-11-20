@@ -21,6 +21,8 @@ mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
+from .uplift import LEARNERS
+
 SURFACE = "#fcfcfb"
 INK = "#0b0b0b"
 INK_2 = "#52514e"
@@ -34,6 +36,8 @@ LEARNER_COLORS = {
     "T-learner": ORANGE,
     "Class-transform": AQUA,
     "X-learner": YELLOW,
+    "DR-learner": SERIES[4],
+    "R-learner": SERIES[6],
     "Random": MUTED,
 }
 LEARNER_LABELS = {
@@ -41,6 +45,8 @@ LEARNER_LABELS = {
     "T-learner": "T-learner",
     "Class-transform": "Трансформация класса",
     "X-learner": "X-learner",
+    "DR-learner": "DR-learner",
+    "R-learner": "R-learner",
     "Random": "Случайный отбор",
 }
 DATASET_TITLES = {"x5": "X5 RetailHero", "lenta": "«Лента»", "megafon": "МегаФон"}
@@ -249,6 +255,41 @@ def plot_event_study(events: pd.DataFrame, path: str | Path, titles: dict[str, s
     return _save(fig, path)
 
 
+# ------------------------------------------------------- ablation
+
+
+def plot_ablation(table: pd.DataFrame, path: str | Path) -> Path:
+    """Naive storm-vs-calm estimate vs full spec (1): 95 % HAC intervals for each dataset."""
+    apply_style()
+    labels = {
+        ("M5", "ln_units[all]"): "Walmart: продажи",
+        ("Kion", "ln_hours"): "Kion: время просмотра",
+        ("X5", "ln_receipts"): "X5: число чеков",
+        ("Bank", "ln_tx[all]"): "Банк: все операции",
+    }
+    keys = [k for k in labels if ((table.dataset == k[0]) & (table.outcome == k[1])).any()]
+    fig, ax = plt.subplots(figsize=(7.2, 0.75 * len(keys) + 1.1))
+    for i, key in enumerate(keys):
+        d = table[(table.dataset == key[0]) & (table.outcome == key[1])]
+        for row, color, dy in ((d.iloc[0], MUTED, -0.17), (d.iloc[-1], BLUE, 0.17)):
+            lo, hi = row.beta_pct - 1.96 * row.se_hac_pct, row.beta_pct + 1.96 * row.se_hac_pct
+            ax.plot([lo, hi], [i + dy] * 2, color=color, lw=2.2, zorder=3)
+            _point(ax, row.beta_pct, i + dy, color=color)
+    ax.axvline(0, color=INK_2, lw=1.0, zorder=2)
+    ax.set_yticks(range(len(keys)), [labels[k] for k in keys])
+    ax.invert_yaxis()
+    ax.set_xlabel("эффект бури, % (оценка и 95 % интервал HAC)")
+    ax.grid(axis="y", visible=False)
+    ru_ticks(ax, "x")
+    handles = [
+        Line2D([], [], color=MUTED, lw=2.2, label="наивно: дни бурь против спокойных"),
+        Line2D([], [], color=BLUE, lw=2.2, label="календарь, тренд, погода (спецификация 1)"),
+    ]
+    fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.08))
+    fig.tight_layout()
+    return _save(fig, path)
+
+
 # ------------------------------------------------------- uplift
 
 
@@ -262,7 +303,7 @@ def plot_uplift_curves(curves: pd.DataFrame, path: str | Path) -> Path:
         d = curves[curves.dataset == name]
         ax.plot([0, 1], [0, 1], color=AXIS, lw=1.0, zorder=1)  # случайный отбор в среднем
         ax.axhline(1, color=MUTED, lw=0.7, zorder=1)
-        for model in ("S-learner", "T-learner", "Class-transform", "X-learner"):
+        for model in LEARNERS:
             m = d[d.model == model]
             ax.plot(m.phi, m.ig_over_ate, color=LEARNER_COLORS[model], lw=1.7, zorder=3)
         ax.set_title(DATASET_TITLES[name], fontsize=10)
@@ -274,11 +315,10 @@ def plot_uplift_curves(curves: pd.DataFrame, path: str | Path) -> Path:
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("эффект / эффект массовой рассылки")
     handles = [
-        Line2D([], [], color=LEARNER_COLORS[m], lw=2, label=LEARNER_LABELS[m])
-        for m in ("S-learner", "T-learner", "Class-transform", "X-learner")
+        Line2D([], [], color=LEARNER_COLORS[m], lw=2, label=LEARNER_LABELS[m]) for m in LEARNERS
     ]
     handles.append(Line2D([], [], color=AXIS, lw=1.5, label="случайный отбор"))
-    fig.legend(handles=handles, loc="lower center", ncol=5, bbox_to_anchor=(0.5, -0.06))
+    fig.legend(handles=handles, loc="lower center", ncol=4, bbox_to_anchor=(0.5, -0.12))
     fig.tight_layout()
     return _save(fig, path)
 

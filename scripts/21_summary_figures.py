@@ -1,0 +1,367 @@
+"""Summary figures for slides and messages: one takeaway per chart, large type, direct labels.
+
+Unlike the article figures (dense, many outcomes), each chart here states its conclusion in the
+title and shows only the numbers needed to see it. Sized for a phone screen and a 16:9 slide.
+
+Result: reports/figures/summary_{ablation,effects,attention,uplift}.png
+"""
+
+from __future__ import annotations
+
+import matplotlib.dates as mdates
+import numpy as np
+import pandas as pd
+
+from geomag import plotting as P
+from geomag.config import load_config
+from geomag.datasets import load_context, load_forecasts, load_wikipedia
+from geomag.forecast import forecast_series
+from geomag.io import read_table
+from geomag.paths import get_paths
+from geomag.uplift import LEARNERS
+
+plt = P.plt
+GRAY, BLUE = "#9a988f", P.BLUE
+SIZE = (8.0, 5.6)
+
+
+def style() -> None:
+    P.apply_style()
+    plt.rcParams.update(
+        {
+            "font.size": 13,
+            "axes.titlesize": 13,
+            "axes.labelsize": 12,
+            "xtick.labelsize": 12,
+            "ytick.labelsize": 13,
+            "legend.fontsize": 12,
+            "savefig.dpi": 200,
+        }
+    )
+
+
+def headline(fig, title: str, subtitle: str) -> None:
+    fig.text(0.02, 0.985, title, fontsize=18, weight="bold", color=P.INK, va="top")
+    fig.text(0.02, 0.915, subtitle, fontsize=12.5, color=P.INK_2, va="top")
+
+
+def footnote(fig, text: str) -> None:
+    fig.text(0.02, 0.01, text, fontsize=10, color=P.MUTED, va="bottom")
+
+
+def pct(v: float, digits: int = 1, sign: bool = True) -> str:
+    s = P.ru_number(abs(v), digits)
+    return (("+" if v >= 0 else "−") if sign else "") + s + " %"
+
+
+# --------------------------------------------------------------------------- 1. ablation
+
+
+def ablation(path) -> None:
+    t = read_table("ablation_controls")
+    rows = [
+        ("M5", "ln_units[all]", "Walmart, продажи"),
+        ("Kion", "ln_hours", "Kion, время просмотра"),
+        ("Bank", "ln_tx[all]", "Банк, все операции"),
+        ("X5", "ln_receipts", "X5, число чеков"),
+    ]
+    style()
+    fig, ax = plt.subplots(figsize=SIZE)
+    fig.subplots_adjust(left=0.27, right=0.97, top=0.76, bottom=0.2)
+    for i, (ds, out, _label) in enumerate(rows):
+        d = t[(t.dataset == ds) & (t.outcome == out)]
+        naive, full = d.iloc[0], d.iloc[-1]
+        ax.annotate(
+            "",
+            xy=(full.beta_pct, i),
+            xytext=(naive.beta_pct, i),
+            arrowprops={
+                "arrowstyle": "-|>",
+                "color": P.AXIS,
+                "lw": 1.6,
+                "shrinkA": 7,
+                "shrinkB": 7,
+            },
+            zorder=2,
+        )
+        P._point(ax, naive.beta_pct, i, color=GRAY, size=11)
+        P._point(ax, full.beta_pct, i, color=BLUE, size=11)
+        left_first = naive.beta_pct < full.beta_pct
+        for row, color, below in ((naive, P.INK_2, False), (full, P.INK, True)):
+            is_left = (row is naive) == left_first
+            ax.annotate(
+                pct(row.beta_pct),
+                (row.beta_pct, i),
+                xytext=(-12 if is_left else 12, 0),
+                textcoords="offset points",
+                ha="right" if is_left else "left",
+                va="center",
+                fontsize=12.5,
+                color=color,
+                weight="bold" if below else "normal",
+                linespacing=1.1,
+            )
+    ax.axvline(0, color=P.INK_2, lw=1.0, zorder=1)
+    ax.set_yticks(range(len(rows)), [r[2] for r in rows])
+    ax.set_ylim(len(rows) - 0.5, -0.6)
+    ax.set_xlim(-62, 32)
+    ax.set_xlabel("эффект дня бури, %")
+    ax.grid(axis="y", visible=False)
+    P.ru_ticks(ax, "x")
+    headline(
+        fig,
+        "Наивное сравнение находит «эффект» бурь, которого нет",
+        "Эффект дня бури до и после учёта календаря, тренда и погоды",
+    )
+    handles = [
+        P.Line2D(
+            [], [], ls="", marker="o", ms=10, color=GRAY, label="наивно: дни бурь против спокойных"
+        ),
+        P.Line2D(
+            [], [], ls="", marker="o", ms=10, color=BLUE, label="с учётом календаря, тренда, погоды"
+        ),
+    ]
+    fig.legend(
+        handles=handles,
+        loc="upper left",
+        bbox_to_anchor=(0.01, 0.875),
+        ncol=2,
+        frameon=False,
+        handletextpad=0.2,
+        columnspacing=1.2,
+        fontsize=11.5,
+    )
+    footnote(
+        fig,
+        "Наивные оценки Walmart, Kion и банка «значимы» (p < 0,05). После учёта сезонности\n"
+        "Walmart и X5 ≈ 0, Kion незначим после поправки Холма, +2,1 % в банке дают и плацебо-бури.",
+    )
+    P._save(fig, path)
+
+
+# --------------------------------------------------------------------------- 2. effects
+
+
+def effects(path) -> None:
+    m5 = read_table("m5_replication").set_index("outcome").loc["all"]
+    bank = read_table("bank_h1_h2")
+    series = read_table("h1_series")
+    power = read_table("power_summary")
+
+    def b(outcome):
+        r = bank[(bank.outcome == outcome) & (bank.lags == 0)].iloc[0]
+        return r.beta_pct, r.se_pct
+
+    def s(source, outcome):
+        r = series[
+            (series.source == source)
+            & (series.outcome == outcome)
+            & (series.spec == "(2) +weather")
+            & (series.lags == 0)
+        ].iloc[0]
+        return r.b0_pct, r.b0_se
+
+    mde = power.set_index(["source", "outcome"]).mde80_perm_pct
+    rows = [
+        ("Walmart (США), продажи", m5.beta_pct, m5.se_pct, m5.mde80_perm_pct),
+        ("Банк, все операции", *b("ln_tx[all]"), mde[("Банк", "ln операций, все")]),
+        (
+            "Банк, онлайн − офлайн",
+            *b("H2 diff: ln_tx[online]-ln_tx[offline]"),
+            mde[("Банк", "онлайн − офлайн")],
+        ),
+        ("X5, число чеков", *s("X5", "ln_receipts"), mde[("X5", "ln чеков")]),
+        ("Kion, время просмотра", *s("Kion", "ln_hours"), mde[("Kion", "ln часов просмотра")]),
+    ]
+    style()
+    fig, ax = plt.subplots(figsize=SIZE)
+    fig.subplots_adjust(left=0.3, right=0.8, top=0.78, bottom=0.17)
+    for i, (_label, est, se, m) in enumerate(rows):
+        lo, hi = est - 1.96 * se, est + 1.96 * se
+        ax.plot([lo, hi], [i, i], color=BLUE, lw=3, solid_capstyle="round", zorder=3)
+        P._point(ax, est, i, color=BLUE, size=11)
+        ax.text(
+            1.03,
+            i,
+            pct(est),
+            transform=ax.get_yaxis_transform(),
+            va="center",
+            fontsize=12.5,
+            weight="bold",
+        )
+        ax.text(
+            1.03,
+            i + 0.3,
+            f"точность ±{P.ru_number(m)} %",
+            transform=ax.get_yaxis_transform(),
+            va="center",
+            fontsize=10,
+            color=P.MUTED,
+        )
+    ax.axvline(0, color=P.INK_2, lw=1.0, zorder=1)
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows])
+    ax.set_ylim(len(rows) - 0.4, -0.6)
+    ax.set_xlim(-12, 17)
+    ax.set_xlabel("эффект дня бури, % (оценка и 95 % интервал)")
+    ax.grid(axis="y", visible=False)
+    P.ru_ticks(ax, "x")
+    headline(
+        fig,
+        "Геомагнитные бури не меняют потребление",
+        "Все интервалы накрывают ноль; на Walmart эффекты больше 1,6 % исключены",
+    )
+    footnote(
+        fig,
+        "Учтены календарь, тренд, погода и локдаун. «Точность» — минимальный эффект,\n"
+        "который тест обнаружил бы с вероятностью 80 % (по симуляции).",
+    )
+    P._save(fig, path)
+
+
+# --------------------------------------------------------------------------- 3. attention
+
+
+def attention(path) -> None:
+    cfg = load_config()
+    ctx = load_context()
+    fc = forecast_series(load_forecasts(), ctx.index, cfg["forecast"]["horizon_days"])
+    wiki = load_wikipedia()[cfg["wikipedia"]["articles"]]
+    sl = slice("2021-10-24", "2021-11-12")
+    k, f, v = ctx.loc[sl], fc.loc[sl], wiki.loc[sl]
+    storm = k.kp_max >= cfg["storm"]["kp_threshold"]
+    main, placebo = v.columns[:2]
+
+    style()
+    fig, (a1, a2) = plt.subplots(
+        2,
+        1,
+        figsize=(8.0, 6.4),
+        sharex=True,
+        gridspec_kw={"height_ratios": [1, 1.5], "hspace": 0.35},
+    )
+    fig.subplots_adjust(left=0.1, right=0.97, top=0.8, bottom=0.15)
+    for ax in (a1, a2):
+        for day in k.index[storm]:
+            ax.axvspan(
+                day - pd.Timedelta(hours=12),
+                day + pd.Timedelta(hours=12),
+                color=BLUE,
+                alpha=0.08,
+                lw=0,
+                zorder=0,
+            )
+        ax.grid(axis="x", visible=False)
+    a1.plot(f.index, f.values, color=BLUE, lw=2.4)
+    P._point(a1, f.index, f.values, color=BLUE, size=7)
+    a1.set_ylim(0, 50)
+    a1.set_title(
+        "Прогноз NOAA: вероятность бури на завтра, %", loc="left", fontsize=12.5, color=P.INK_2
+    )
+    a2.plot(v.index, v[main], color=BLUE, lw=2.6)
+    a2.plot(v.index, v[placebo], color=GRAY, lw=2.0)
+    a2.set_ylim(0, v[main].max() * 1.15)
+    a2.set_title("Просмотры статьи в Википедии в сутки", loc="left", fontsize=12.5, color=P.INK_2)
+    a2.legend(
+        handles=[
+            P.Line2D([], [], color=BLUE, lw=2.6, label="«Геомагнитная буря»"),
+            P.Line2D([], [], color=GRAY, lw=2.0, label="«Солнечная вспышка» (контроль)"),
+        ],
+        loc="upper right",
+        frameon=False,
+        fontsize=11.5,
+    )
+    peak = v[main].idxmax()
+    a2.annotate(
+        f"{P.ru_number(v[main].max(), 0)}",
+        (peak, v[main].max()),
+        xytext=(8, 2),
+        textcoords="offset points",
+        fontsize=11,
+        weight="bold",
+    )
+    a2.xaxis.set_major_locator(mdates.DayLocator(interval=3))
+    a2.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m"))
+    a2.set_xlim(v.index[0] - pd.Timedelta(hours=14), v.index[-1] + pd.Timedelta(hours=14))
+    P.ru_ticks(a2, "y")
+    headline(
+        fig,
+        "Прогноз бури разгоняет интерес к ней",
+        "Октябрь–ноябрь 2021: просмотры растут вслед за прогнозом; голубым — дни бурь",
+    )
+    footnote(
+        fig,
+        "По 1675 дням: +10 п.п. вероятности в прогнозе → +12,7 % просмотров,\n"
+        "в том числе в дни без бури.",
+    )
+    P._save(fig, path)
+
+
+# --------------------------------------------------------------------------- 4. uplift
+
+
+def uplift(path) -> None:
+    names = {"x5": "X5", "lenta": "«Лента»", "megafon": "МегаФон"}
+    colors = {"x5": P.SERIES[0], "lenta": P.SERIES[1], "megafon": P.SERIES[2]}
+    style()
+    fig, ax = plt.subplots(figsize=SIZE)
+    fig.subplots_adjust(left=0.11, right=0.97, top=0.78, bottom=0.17)
+    ax.plot([0, 1], [0, 100], color=GRAY, lw=1.6, ls=(0, (4, 3)))
+    handles = [P.Line2D([], [], color=GRAY, lw=1.6, ls=(0, (4, 3)), label="случайный выбор")]
+    for name, title in names.items():
+        try:
+            ranking = read_table(f"h5_{name}_ranking").set_index("model")
+            curves = read_table(f"h5_{name}_curves")
+        except FileNotFoundError:
+            continue
+        best = ranking.loc[[m for m in LEARNERS if m in ranking.index], "qini_auc"].idxmax()
+        c = curves[curves.model == best]
+        y = 100 * c.ig_over_ate.to_numpy()
+        ax.plot(c.phi, y, color=colors[name], lw=2.6)
+        y30 = float(np.interp(0.3, c.phi, y))
+        P._point(ax, 0.3, y30, color=colors[name], size=10)
+        ax.annotate(
+            f"{P.ru_number(y30, 0)} %",
+            (0.3, y30),
+            xytext=(-10, 6),
+            textcoords="offset points",
+            ha="right",
+            va="bottom",
+            fontsize=12.5,
+            weight="bold",
+            bbox={"boxstyle": "round,pad=0.15", "fc": P.SURFACE, "ec": "none", "alpha": 0.9},
+            zorder=5,
+        )
+        handles.append(P.Line2D([], [], color=colors[name], lw=2.6, label=title))
+    ax.legend(handles=handles[1:] + handles[:1], loc="lower right", frameon=False, fontsize=12)
+    ax.axvline(0.3, color=P.AXIS, lw=1.0, zorder=0)
+    ax.text(0.31, 4, "30 % клиентов", color=P.INK_2, fontsize=11)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, None)
+    ax.set_xlabel("доля клиентов, получивших рассылку (лучшие по модели)")
+    ax.set_ylabel("% эффекта массовой рассылки")
+    ax.xaxis.set_major_formatter(P.mpl.ticker.FuncFormatter(lambda x, _: f"{x * 100:.0f} %"))
+    ax.grid(axis="x", visible=False)
+    headline(
+        fig,
+        "Uplift-модель находит тех, на кого рассылка действует",
+        "Рассылка 30 % лучших клиентов даёт 63–131 % эффекта рассылки всем",
+    )
+    footnote(
+        fig,
+        "Три рандомизированных эксперимента, 1,5 млн клиентов; лучшая модель по Qini,\n"
+        "оценки вне обучающей выборки. Больше 100 % — на части клиентов рассылка вредит.",
+    )
+    P._save(fig, path)
+
+
+def main() -> None:
+    out = get_paths().figures
+    ablation(out / "summary_ablation.png")
+    effects(out / "summary_effects.png")
+    attention(out / "summary_attention.png")
+    uplift(out / "summary_uplift.png")
+    print("summary figures ->", out)
+
+
+if __name__ == "__main__":
+    main()

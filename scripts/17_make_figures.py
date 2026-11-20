@@ -91,6 +91,8 @@ def main() -> None:
          "Kion views": "Kion: просмотры", "Kion hours": "Kion: время просмотра"},
     )  # fmt: skip
     made.append("fig_event_study.png")
+    P.plot_ablation(read_table("ablation_controls"), out / "fig_ablation.png")
+    made.append("fig_ablation.png")
     P.plot_power(read_table("power_curves"), read_table("power_summary"), out / "fig_power.png")
     made.append("fig_power.png")
     P.plot_forecast_roc(
