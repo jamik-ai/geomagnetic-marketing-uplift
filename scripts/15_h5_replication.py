@@ -2,7 +2,7 @@
 
 Запуск: ``python scripts/15_h5_replication.py [lenta|megafon]`` (по умолчанию оба).
 
-Результаты: reports/results/h5_<имя>_{summary,balance,ranking,profit,curves}.csv
+Результаты: reports/results/h5_<имя>_{summary,balance,ranking,profit,profit_splits,curves}.csv
 """
 
 from __future__ import annotations
@@ -37,11 +37,12 @@ def main() -> None:
             save_table(
                 table,
                 f"h5_{name}_{table_name}",
-                decimals={"profit": 5, "summary": 6}.get(table_name, 4),
+                decimals={"profit": 5, "profit_splits": 5, "summary": 6}.get(table_name, 4),
             )
         print(out["summary"].round(4).to_string())
         print(out["ranking"].round(4).to_string())
         print(out["profit"].round(5).to_string())
+        print(out["profit_splits"].round(5).to_string())
 
 
 if __name__ == "__main__":

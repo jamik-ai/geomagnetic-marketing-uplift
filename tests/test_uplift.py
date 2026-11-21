@@ -100,6 +100,8 @@ def test_run_experiment_learns_the_heterogeneity(experiment):
         out["profit"].columns
     )
     assert (out["profit"].gain > 0).all()
+    splits = out["profit_splits"]
+    assert splits.share_positive.between(0, 1).all() and (splits.gain_median > 0).all()
     assert out["summary"].n.iloc[0] == len(y)
     curves = out["curves"]
     assert curves.phi.between(0, 1).all() and set(curves.model) == set(LEARNERS) | {"Random"}

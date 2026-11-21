@@ -251,6 +251,58 @@ def profit_table(
     return pd.DataFrame(rows)
 
 
+def repeated_split_profit(
+    scores: dict[str, np.ndarray],
+    t: np.ndarray,
+    y: np.ndarray,
+    ratios: Iterable[float],
+    dataset: str,
+    ate: float,
+    n_splits: int = 100,
+    seed: int = 0,
+    phis: np.ndarray | None = None,
+) -> pd.DataFrame:
+    """Gain of targeting over mass mailing across ``n_splits`` random selection/evaluation splits.
+
+    A single split makes the estimate depend on which clients land in which half. Here, for each
+    split the model (by Qini) and the coverage ``phi*`` are chosen on one half and the gain is
+    measured on the other; the table reports the median gain over splits, its 5th-95th
+    percentiles (spread due to the split) and the share of splits where targeting wins.
+    """
+    from sklift.metrics import qini_auc_score
+
+    phis = np.linspace(0.02, 1, 50) if phis is None else phis
+    ratios = list(ratios)
+    rng = np.random.default_rng(seed + 7919)
+    gains = np.empty((n_splits, len(ratios)))
+    chosen = []
+    for r in range(n_splits):
+        sel, ev = half_split(len(y), rng)
+        best = max(LEARNERS, key=lambda m: qini_auc_score(y[sel], scores[m][sel], t[sel]))
+        chosen.append(best)
+        ig_sel = gain_curve(scores[best][sel], t[sel], y[sel], phis)
+        ate_ev = float(y[ev][t[ev] == 1].mean() - y[ev][t[ev] == 0].mean())
+        for j, ratio in enumerate(ratios):
+            i = int(np.nanargmax(ig_sel - ratio * phis))
+            targeted = incremental_gain(scores[best], t, y, phis[i], ev) - ratio * phis[i]
+            gains[r, j] = targeted - (ate_ev - ratio)
+    best_counts = pd.Series(chosen).value_counts()
+    return pd.DataFrame(
+        {
+            "dataset": dataset,
+            "c_over_m": ratios,
+            "c_over_ate": [ratio / ate for ratio in ratios],
+            "n_splits": n_splits,
+            "gain_median": np.median(gains, axis=0),
+            "gain_p05": np.percentile(gains, 5, axis=0),
+            "gain_p95": np.percentile(gains, 95, axis=0),
+            "share_positive": (gains > 0).mean(axis=0),
+            "most_chosen_model": best_counts.index[0],
+            "most_chosen_share": best_counts.iloc[0] / n_splits,
+        }
+    )
+
+
 def run_experiment(
     x: pd.DataFrame,
     t: np.ndarray,
@@ -300,6 +352,7 @@ def run_experiment(
     profit = profit_table(
         scores, best, t, y, rng, ratios, section["bootstrap_profit"], name, ate, split=(sel, ev)
     )
+    profit_splits = repeated_split_profit(scores, t, y, ratios, name, ate, seed=seed)
     grid = np.linspace(0.01, 1.0, 100)
     curves = pd.concat(
         [
@@ -320,5 +373,6 @@ def run_experiment(
         "balance": balance_table(x, t),
         "ranking": ranking,
         "profit": profit,
+        "profit_splits": profit_splits,
         "curves": curves,
     }
