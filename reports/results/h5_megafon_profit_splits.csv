@@ -1,0 +1,4 @@
+dataset,c_over_m,c_over_ate,n_splits,gain_median,gain_p05,gain_p95,share_positive,most_chosen_model,most_chosen_share
+megafon,0.01238,0.25,100,0.04188,0.04093,0.04296,1.0,T-learner,0.99
+megafon,0.02476,0.5,100,0.04627,0.04521,0.04739,1.0,T-learner,0.99
+megafon,0.04952,1.0,100,0.05627,0.0551,0.05751,1.0,T-learner,0.99
