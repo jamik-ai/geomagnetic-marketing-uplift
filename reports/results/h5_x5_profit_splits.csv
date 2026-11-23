@@ -1,0 +1,5 @@
+dataset,c_over_m,c_over_ate,n_splits,gain_median,gain_p05,gain_p95,share_positive,most_chosen_model,most_chosen_share
+x5,0.005,0.15046,100,-0.00016,-0.00259,0.00058,0.21,Class-transform,0.53
+x5,0.01,0.30093,100,1e-05,-0.00339,0.00155,0.5,Class-transform,0.53
+x5,0.02,0.60185,100,0.00301,-0.00047,0.00464,0.92,Class-transform,0.53
+x5,0.03,0.90278,100,0.00772,0.00502,0.01006,1.0,Class-transform,0.53
