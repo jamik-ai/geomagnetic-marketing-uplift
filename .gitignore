@@ -20,3 +20,4 @@ venv/
 
 # Результаты повторных прогонов (reports/results — эталон, его коммитим)
 reports/results_repro/
+reports/article_latex.zip
