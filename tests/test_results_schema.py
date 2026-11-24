@@ -150,6 +150,19 @@ for experiment in ("x5", "lenta", "megafon"):
     ]
     SCHEMA[f"h5_{experiment}_curves"] = ["dataset", "model", "phi", "ig_over_ate"]
     SCHEMA[f"h5_{experiment}_balance"] = ["feature", "std_diff"]
+# gain over repeated selection/evaluation splits (Lenta pending a full rerun)
+for experiment in ("x5", "megafon"):
+    SCHEMA[f"h5_{experiment}_profit_splits"] = [
+        "dataset",
+        "c_over_m",
+        "c_over_ate",
+        "n_splits",
+        "gain_median",
+        "gain_p05",
+        "gain_p95",
+        "share_positive",
+        "most_chosen_model",
+    ]
 
 FIGURE_FILES = [
     "banner.png",
