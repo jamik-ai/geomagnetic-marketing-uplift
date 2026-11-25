@@ -28,8 +28,6 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 7 | `07_kion_robustness.py` | ряд Kion | `kion_robust.csv` | секунды |
 | 8 | `08_bank_panel.py` | банк | `bank_h1_h2.csv`, `bank_mcc_table.csv` | ≈ 1 мин |
 | 9 | `09_h4_segments_x5.py` | чеки X5 | `h4_*.csv` | ≈ 3 мин |
-| 19 | `19_h4_causal_forest_x5.py` | чеки X5 | `h4_x5_cate_*.csv` | ≈ 10 мин |
-| 20 | `20_ablation_controls.py` | ряды X5, Kion, M5, банк | `ablation_controls.csv` | ≈ 2 мин |
 | 10 | `10_h4_segments_bank.py` | банк (CSV) | `bank_h4_*.csv` | ≈ 6 мин |
 | 11 | `11_noaa_forecast.py` | отчёты RSGA | `processed/noaa_forecast_long.csv`, `noaa_forecast_*.csv` | секунды |
 | 12 | `12_h3_forecast_vs_fact.py` | ряды + прогноз | `h3_noaa_*.csv` | секунды |
@@ -38,6 +36,10 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 15 | `15_h5_replication.py` | «Лента», МегаФон | `h5_lenta_*.csv`, `h5_megafon_*.csv` | ≈ 30 мин |
 | 16 | `16_power_simulation.py` | ряды | `power_*.csv` | секунды |
 | 18 | `18_m5_replication.py` | M5 (Walmart) | `m5_replication.csv` | ≈ 1 мин |
+| 19 | `19_h4_causal_forest_x5.py` | чеки X5 | `h4_x5_cate_*.csv` | ≈ 10 мин |
+| 20 | `20_ablation_controls.py` | ряды X5, Kion, M5, банк | `ablation_controls.csv` | ≈ 2 мин |
+| 21 | `21_summary_figures.py` | таблицы результатов | `figures/summary_*.png` (итоговые графики для слайдов) | секунды |
+| 22 | `22_build_presentation.py` | шаблон ИТМО, результаты, рисунки | `presentation/presentation.pptx` (+ PDF) | секунды |
 | 17 | `17_make_figures.py` | результаты | `reports/figures/*.png` | секунды |
 
 \* 4 ядра CPU. Всё сразу: `make data prepare analyze figures` (банковские шаги пропускаются, если нет данных; в таблицах, где есть и банковские, и открытые

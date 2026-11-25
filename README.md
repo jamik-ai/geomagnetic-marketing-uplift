@@ -12,14 +12,14 @@
 ![Данные](https://img.shields.io/badge/данные-не%20включены-lightgrey)
 ![Статус](https://img.shields.io/badge/статус-готовая%20работа-2a78d6)
 
-[**Статья (PDF)**](reports/article.pdf) · [компактная версия](reports/article_2col.pdf) · [Результаты](reports/results) · [Данные](data/README.md) ·
+[**Статья (PDF)**](reports/article.pdf) · [компактная версия](reports/article_2col.pdf) · [Презентация](reports/presentation/presentation.pdf) · [Результаты](reports/results) · [Данные](data/README.md) ·
 [Методология](docs/methodology.md) · [Воспроизводимость](docs/reproducibility.md) · [English summary](#english-summary)
 
 </div>
 
 ---
 
-Влияют ли геомагнитные бури и их прогноз на то, **сколько и где** люди тратят? Проект проверяет шесть гипотез
+Влияют ли геомагнитные бури и их прогноз на то, **сколько и где** люди тратят? Проект проверяет пять гипотез (H3 уточнена в H3a/H3b)
 на источниках реального потребления — банковских транзакциях (19,3 млн операций), X5 RetailHero
 (45,8 млн строк чеков), МТС Kion (5,5 млн просмотров) и продажах Walmart M5 — и на трёх рандомизированных
 экспериментах по рассылкам (1,5 млн клиентов). Вывод строится на рандомизационных тестах, симуляции мощности и контроле календаря, погоды
@@ -32,6 +32,10 @@
   а эффект не растёт с силой бури. Разность онлайн − офлайн **−1,6 % ± 1,4**, то есть замещения свыше ≈ 4 % нет.
   X5: число чеков −0,7 %, интервал ±7,9 п.п. (обнаруживаемый эффект ≈ 12 %).
 - **Репликация на Walmart (M5, США, 2011–2016, 397 суток бурь).** Общий объём продаж в день бури +0,5 % (p = 0,32), обнаруживаемый эффект ≈ 1,6 %: эффект на объём исключён с точностью около 2 %.
+- **Абляция: что даёт каждый элемент схемы.** Контроли добавляются по одному, начиная с наивного сравнения
+  «дни бурь против спокойных». Наивно Walmart даёт «значимые» +3,3 % (p = 0,006), Kion −35 % (p = 0,02); после
+  контроля сезонности (тренд или «месяц × год») — +0,5 % и +6,9 % соответственно. День недели, праздники, погода и
+  локдаун меняют оценку мало; без учёта серийной корреляции p занижены (`20_ablation_controls.py`).
 - **Наивные находки не переживают контроль календаря.** Простое сравнение дней даёт «значимые» сдвиги в 8 MCC-категориях;
   с эффектами «месяц × год», погодой, локдауном и поправкой Бенджамини–Хохберга из 64 категорий не значима
   **ни одна**. Сдвиг ряда бурь на год («плацебо») даёт оценки того же порядка, что и настоящие бури.
@@ -51,7 +55,10 @@
   перестановочный тест тоже завышает размер (до 10 %), когда остатки автокоррелированы. Поэтому p ∈ [0,05; 0,10] не считается
   значимостью, p дополнительно калибруется симуляцией, а минимально обнаруживаемый эффект берётся из неё же.
 
-![Эффект бури на потребление: оценки и 95 % интервалы](reports/figures/fig_forest_h1_h2.png)
+<p align="center">
+  <img src="reports/figures/summary_ablation.png" width="49%" alt="Наивная оценка против полной спецификации">
+  <img src="reports/figures/summary_effects.png" width="49%" alt="Эффект бурь по наборам данных">
+</p>
 
 ## Гипотезы и итоги
 
@@ -83,7 +90,9 @@
 ![IG(φ) / эффект массовой рассылки по трём экспериментам](reports/figures/fig_uplift_curves.png)
 
 <details>
-<summary><b>Ещё рисунки</b>: событийное исследование, прогноз и внимание, мощность тестов</summary>
+<summary><b>Ещё рисунки</b>: оценки по всем исходам, событийное исследование, прогноз и внимание, мощность тестов</summary>
+
+![Эффект бури на потребление: оценки и 95 % интервалы](reports/figures/fig_forest_h1_h2.png)
 
 ![Событийное исследование](reports/figures/fig_event_study.png)
 
@@ -126,6 +135,19 @@ make prepare analyze figures # пересчитать всё (банковски
 make reproduce               # пересчёт и сверка с закоммиченными таблицами
 make help                    # все цели
 ```
+
+**Мало памяти (≈ 4 ГБ)?** Крупные uplift-эксперименты можно считать по одному фолду кросс-валидации на процесс:
+оценки фолда сохраняются в `data/interim/uplift_cache/`, прерванный расчёт продолжается с места остановки.
+
+```bash
+for k in 1 2 3 4 5; do python scripts/15_h5_replication.py lenta --fold $k; done
+python scripts/15_h5_replication.py lenta    # собрать таблицы из сохранённых фолдов
+```
+
+**Статья, препринт и презентация.** `bash scripts/build_article.sh` собирает `reports/article.{pdf,docx}` и
+`reports/article_latex.zip` — LaTeX-исходник для Overleaf (компилятор XeLaTeX).
+`python scripts/22_build_presentation.py --student "…" --group "…" --supervisor "…"` собирает слайды защиты
+по шаблону ИТМО (`reports/presentation/`); итоговые графики для слайдов — `scripts/21_summary_figures.py`.
 
 Параметры исследования (окна данных, пороги, каналы MCC, число перестановок, зёрна) собраны в
 [`configs/study.toml`](configs/study.toml). Подробности запуска, время шагов и проверки воспроизводимости —
@@ -179,15 +201,16 @@ flowchart LR
 │   ├── inference.py power.py                             # HAC, перестановки, событийное исследование, мощность
 │   ├── uplift.py segments.py                             # uplift-метрики, сегментация
 │   └── plotting.py download.py sources.py io.py ...      # рисунки, загрузка, реестр источников
-├── scripts/                  # шаги пайплайна 00–20, compare_results.py, build_article.sh
+├── scripts/                  # шаги пайплайна 00–22, compare_results.py, build_article.sh
 ├── app/streamlit_app.py      # обозреватель результатов
 ├── tests/                    # pytest на синтетических данных (данные не нужны)
 ├── data/README.md            # описание данных (самих данных нет)
 ├── docs/                     # методология, воспроизводимость
 ├── reports/
 │   ├── article.pdf           # статья (+ article_2col.pdf — компактная версия, article.docx, article.md)
+│   ├── presentation/         # слайды защиты (шаблон ИТМО) и их PDF
 │   ├── results/              # таблицы результатов (CSV) — эталон для make reproduce
-│   └── figures/              # рисунки
+│   └── figures/              # рисунки статьи и итоговые графики summary_*.png
 └── .github/workflows/ci.yml  # линтер и тесты на Python 3.11–3.13
 ```
 
@@ -232,17 +255,18 @@ randomised marketing experiments (X5, Lenta, MegaFon; 1.5 M customers). Identifi
 
 **Findings.** (1) No storm-day effect on consumption: +2.1 % operations in the bank data (p = 0.045), but storm series shifted
 by a year (placebo) give the same estimate and there is no dose response; the online−offline difference is −1.6 % ± 1.4,
-so substitution above ≈ 4 % is ruled out. X5 receipts: −0.4 % (minimum detectable effect ≈ 11 %). (2) "Significant" shifts in 8 MCC
+so substitution above ≈ 4 % is ruled out. X5 receipts: −0.7 % (minimum detectable effect ≈ 12 %); Walmart M5 (397 storm days): +0.5 %, effects above ≈ 1.6 % ruled out. (2) "Significant" shifts in 8 MCC
 categories from a naive storm-vs-quiet comparison vanish with controls and multiple-testing correction (0 of 64).
+An ablation adding controls one at a time shows that seasonality control drives this: naively Walmart sales are +3.3 % on storm days (p = 0.006), with month×year effects +0.5 %.
 (3) Kion streaming time is +6.9 % on storm days, not significant after simulation calibration (p = 0.09) and Holm correction (0.14); it starts the day before the storm.
 (4) The NOAA forecast discriminates storms moderately (AUC 0.775); the forecast has no effect on consumption, although public attention (Wikipedia views) responds to it (+12.7 % per 10 pp,
-also on quiet days). A causal forest finds no heterogeneity across customers. (5) Uplift targeting beats mass mailing in incremental profit on all three randomised experiments.
-(6) In short windows HAC standard errors understate uncertainty (X5: 2.0 vs 3.9 pp by permutation) and HAC size
-reaches 15 % at the nominal 5 %; permutation tests also over-reject (7–14 %) when residuals are autocorrelated, so
+also on quiet days). A causal forest finds no heterogeneity across customers. (5) Uplift targeting beats mass mailing in incremental profit on all three randomised experiments; six learners are compared (S-, T-, X-, DR-, R-learner, class transformation), and the gain is evaluated over 100 random selection/evaluation splits.
+(6) In short windows HAC standard errors understate uncertainty (X5: 1.9 vs 4.0 pp by permutation) and HAC size
+reaches 13 % at the nominal 5 %; permutation tests also over-reject (up to 10 %) when residuals are autocorrelated, so
 p-values are additionally calibrated by simulation and minimum detectable effects come from the simulation.
 
 **Reproduce.** `pip install -e ".[dev]" && make test` (no data needed); `make data prepare analyze figures` for the
 full pipeline (bank transactions are private). The repository contains **no datasets**; see
-[`data/README.md`](data/README.md). Paper: [`reports/article.pdf`](reports/article.pdf), compact version [`reports/article_2col.pdf`](reports/article_2col.pdf) (in Russian).
+[`data/README.md`](data/README.md). Paper: [`reports/article.pdf`](reports/article.pdf), compact version [`reports/article_2col.pdf`](reports/article_2col.pdf), slides [`reports/presentation/presentation.pdf`](reports/presentation/presentation.pdf) (in Russian).
 
 </details>

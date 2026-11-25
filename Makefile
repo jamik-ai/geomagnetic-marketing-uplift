@@ -43,6 +43,7 @@ endif
 
 figures:  ## Рисунки -> reports/figures
 	$(PY) scripts/17_make_figures.py
+	$(PY) scripts/21_summary_figures.py
 
 all: data prepare analyze figures  ## Всё по порядку
 

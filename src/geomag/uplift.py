@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -69,11 +70,17 @@ def out_of_fold_scores(
     n_splits: int = 5,
     seed: int = 0,
     on_fold: Callable[[int], None] | None = None,
+    cache_dir: Path | None = None,
+    only_fold: int | None = None,
 ) -> dict[str, np.ndarray]:
     """Оценки uplift метаобучателей вне обучающей выборки (стратифицированная CV).
 
     DR- и R-learner используют модели первого шага с кросс-фиттингом внутри обучающего фолда
     (2 части), а доля воздействия ``e`` известна по дизайну эксперимента.
+
+    ``cache_dir`` saves each fold's scores to disk and reuses them on the next call, so a large
+    experiment can be computed one fold per process (``only_fold``) with bounded memory and
+    resumed after an interruption.
     """
     import lightgbm as lgb  # импорт отложен: тяжёлая зависимость нужна не всем
     from sklearn.model_selection import StratifiedKFold
@@ -82,6 +89,17 @@ def out_of_fold_scores(
     scores = {k: np.zeros(len(x)) for k in LEARNERS}
     folds = StratifiedKFold(n_splits, shuffle=True, random_state=seed).split(x, t * 2 + y)
     for fold, (tr, te) in enumerate(folds, start=1):
+        cache = None
+        if cache_dir is not None:
+            cache = Path(cache_dir) / f"fold{fold}of{n_splits}_seed{seed}_n{len(y)}.npz"
+            if cache.exists():
+                saved = np.load(cache)
+                if set(LEARNERS) <= set(saved.files):
+                    for k in LEARNERS:
+                        scores[k][te] = saved[k]
+                    continue
+        if only_fold is not None and fold != only_fold:
+            continue
         xt, tt, yt, xe = x.iloc[tr], t[tr], y[tr], x.iloc[te]
         # S-learner: воздействие как признак
         s = lgb.LGBMClassifier(**params).fit(xt.assign(t=tt), yt)
@@ -111,6 +129,9 @@ def out_of_fold_scores(
         t_res = tt - e
         rl = lgb.LGBMRegressor(**params).fit(xt, (yt - m) / t_res, sample_weight=t_res**2)
         scores["R-learner"][te] = rl.predict(xe)
+        if cache is not None:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            np.savez(cache, **{k: scores[k][te] for k in LEARNERS})
         if on_fold:
             on_fold(fold)
     return scores
@@ -311,6 +332,7 @@ def run_experiment(
     folds: int = 5,
     seed: int = 0,
     on_fold: Callable[[int], None] | None = None,
+    cache_dir: Path | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Полный протокол H5 для одного эксперимента.
 
@@ -335,7 +357,7 @@ def run_experiment(
         ]
     )
     scores = out_of_fold_scores(
-        x, t, y, lgbm_params(section["learning"], seed), folds, seed, on_fold
+        x, t, y, lgbm_params(section["learning"], seed), folds, seed, on_fold, cache_dir
     )
     rng = np.random.default_rng(seed)
     scores["Random"] = rng.random(n)
