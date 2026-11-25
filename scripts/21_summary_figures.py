@@ -150,7 +150,7 @@ def effects(path) -> None:
 
     def b(outcome):
         r = bank[(bank.outcome == outcome) & (bank.lags == 0)].iloc[0]
-        return r.beta_pct, r.se_pct
+        return r.beta_pct
 
     def s(source, outcome):
         r = series[
@@ -159,19 +159,37 @@ def effects(path) -> None:
             & (series.spec == "(2) +weather")
             & (series.lags == 0)
         ].iloc[0]
-        return r.b0_pct, r.b0_se
+        return r.b0_pct
 
-    mde = power.set_index(["source", "outcome"]).mde80_perm_pct
+    pw = power.set_index(["source", "outcome"])
+    # article intervals (permutation SD): HAC understates uncertainty in short windows
+    sd, mde = pw.perm_sd_pct, pw.mde80_perm_pct
     rows = [
         ("Walmart (США), продажи", m5.beta_pct, m5.se_pct, m5.mde80_perm_pct),
-        ("Банк, все операции", *b("ln_tx[all]"), mde[("Банк", "ln операций, все")]),
+        (
+            "Банк, все операции",
+            b("ln_tx[all]"),
+            sd[("Банк", "ln операций, все")],
+            mde[("Банк", "ln операций, все")],
+        ),
         (
             "Банк, онлайн − офлайн",
-            *b("H2 diff: ln_tx[online]-ln_tx[offline]"),
+            b("H2 diff: ln_tx[online]-ln_tx[offline]"),
+            sd[("Банк", "онлайн − офлайн")],
             mde[("Банк", "онлайн − офлайн")],
         ),
-        ("X5, число чеков", *s("X5", "ln_receipts"), mde[("X5", "ln чеков")]),
-        ("Kion, время просмотра", *s("Kion", "ln_hours"), mde[("Kion", "ln часов просмотра")]),
+        (
+            "X5, число чеков",
+            s("X5", "ln_receipts"),
+            sd[("X5", "ln чеков")],
+            mde[("X5", "ln чеков")],
+        ),
+        (
+            "Kion, время просмотра",
+            s("Kion", "ln_hours"),
+            sd[("Kion", "ln часов просмотра")],
+            mde[("Kion", "ln часов просмотра")],
+        ),
     ]
     style()
     fig, ax = plt.subplots(figsize=SIZE)
@@ -207,12 +225,12 @@ def effects(path) -> None:
     P.ru_ticks(ax, "x")
     headline(
         fig,
-        "Геомагнитные бури не меняют потребление",
-        "Все интервалы накрывают ноль; на Walmart эффекты больше 1,6 % исключены",
+        "Устойчивого эффекта бурь на потребление не видно",
+        "Банк и Kion на грани (p = 0,045 и 0,036), но проверки устойчивости не проходят",
     )
     footnote(
         fig,
-        "Учтены календарь, тренд, погода и локдаун. «Точность» — минимальный эффект,\n"
+        "Интервалы по перестановкам (Walmart — HAC). «Точность» — минимальный эффект,\n"
         "который тест обнаружил бы с вероятностью 80 % (по симуляции).",
     )
     P._save(fig, path)

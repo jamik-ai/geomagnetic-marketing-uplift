@@ -46,6 +46,8 @@ SCHEMA = {
         "wald_p_equal",
     ],
     "h4_x5_cate_importance": ["feature", "importance"],
+    "kion_density": ["dist", "mean", "sd", "p025", "p975", "skew", "p"],
+    "kion_sensitivity": ["spec", "beta_pct", "p_perm", "storm_days"],
     "ablation_controls": [
         "dataset",
         "outcome",
@@ -150,8 +152,8 @@ for experiment in ("x5", "lenta", "megafon"):
     ]
     SCHEMA[f"h5_{experiment}_curves"] = ["dataset", "model", "phi", "ig_over_ate"]
     SCHEMA[f"h5_{experiment}_balance"] = ["feature", "std_diff"]
-# gain over repeated selection/evaluation splits (Lenta pending a full rerun)
-for experiment in ("x5", "megafon"):
+# gain over repeated selection/evaluation splits
+for experiment in ("x5", "lenta", "megafon"):
     SCHEMA[f"h5_{experiment}_profit_splits"] = [
         "dataset",
         "c_over_m",
