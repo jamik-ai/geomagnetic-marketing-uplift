@@ -48,6 +48,7 @@ SCHEMA = {
     "h4_x5_cate_importance": ["feature", "importance"],
     "kion_density": ["dist", "mean", "sd", "p025", "p975", "skew", "p"],
     "kion_sensitivity": ["spec", "beta_pct", "p_perm", "storm_days"],
+    "kion_outcomes": ["outcome", "sample", "beta_pct", "p_perm", "p_mc", "p_shift", "p_holm_mc"],
     "ablation_controls": [
         "dataset",
         "outcome",

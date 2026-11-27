@@ -4,7 +4,12 @@ Exploratory, run after the main results were seen. Densities: within-month permu
 simulated AR(1) null, moving-block bootstrap of the estimate, and detrended days (storm vs quiet).
 Sensitivity: trend flexibility, storm episodes left out one at a time.
 
-Results: reports/results/kion_density.csv, kion_sensitivity.csv, reports/figures/summary_kion.png
+Outcome check: every Kion outcome gets the permutation p, the AR(1)-calibrated p, Holm across the
+outcomes, and a shift placebo (storm series shifted circularly by 7-60 days either way, which keeps
+storm clustering but breaks the dates).
+
+Results: reports/results/kion_density.csv, kion_sensitivity.csv, kion_outcomes.csv,
+reports/figures/summary_kion.png
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy.stats import gaussian_kde, skew
+from statsmodels.stats.multitest import multipletests
 
 from geomag import plotting as P
 from geomag.config import load_config
@@ -92,6 +98,8 @@ def main() -> None:
     print(dens.round(3).to_string())
     print(sens.round(3).to_string())
 
+    outcomes_check(df, ctrl, storm, months, inf)
+
     P.apply_style()
     P.plt.rcParams.update({"font.size": 12, "savefig.dpi": 200})
     fig, axes = P.plt.subplots(2, 2, figsize=(11, 7.6))
@@ -153,6 +161,56 @@ def main() -> None:
         va="top",
     )
     P._save(fig, get_paths().figures / "summary_kion.png")
+
+
+OUTCOMES = {
+    "hours": "время просмотра",
+    "views": "просмотры",
+    "users": "пользователи",
+    "med_dur": "медианная длительность просмотра",
+    "mean_pct": "средняя доля досмотра",
+}
+SHIFTS = [k for k in range(-60, 61) if abs(k) >= 7]
+
+
+def outcomes_check(df, ctrl, storm, months, inf) -> None:
+    rows = []
+    for col, label in OUTCOMES.items():
+        v = df[col].to_numpy(float)
+        y = np.log(v) if col != "mean_pct" else v / v.mean()
+        for drop_spike in (False, True):
+            keep = np.ones(len(y), dtype=bool)
+            if drop_spike:
+                keep &= df.index.strftime("%m-%d") != "06-16"
+            yk, sk, ck, mk = y[keep], storm[keep], ctrl[keep], months[keep]
+            obs, dist = block_permutation_distribution(yk, sk, ck, mk, 0, 9999, inf["seed"])
+            noise = estimate_noise(yk, sk, ck, inf["hac_maxlags"]["kion"])
+            null = monte_carlo_null(sk, ck, noise, n_rep=20000, seed=inf["seed"])
+            q = residualizer(ck)
+            ty = yk - q @ (q.T @ yk)
+            placebo = []
+            for k in SHIFTS:
+                s = np.roll(sk, k)
+                ts = s - q @ (q.T @ s)
+                placebo.append(ts @ ty / (ts @ ts))
+            placebo = np.abs(np.array(placebo))
+            rows.append(
+                {
+                    "outcome": label,
+                    "sample": "без 16.06.2021" if drop_spike else "все дни",
+                    "beta_pct": 100 * obs,
+                    "p_perm": (1 + np.sum(np.abs(dist) >= abs(obs))) / (len(dist) + 1),
+                    "p_mc": monte_carlo_p(obs, null),
+                    "p_shift": (1 + np.sum(placebo >= abs(obs))) / (len(placebo) + 1),
+                    "n_shifts": len(placebo),
+                }
+            )
+    out = pd.DataFrame(rows)
+    for sample in out["sample"].unique():
+        m = out["sample"] == sample
+        out.loc[m, "p_holm_mc"] = multipletests(out.loc[m, "p_mc"], method="holm")[1]
+    save_table(out, "kion_outcomes", decimals=4)
+    print(out.round(3).to_string())
 
 
 if __name__ == "__main__":
