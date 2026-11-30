@@ -18,7 +18,6 @@ from geomag.datasets import load_context, load_forecasts, load_wikipedia
 from geomag.forecast import forecast_series
 from geomag.io import read_table
 from geomag.paths import get_paths
-from geomag.uplift import LEARNERS
 
 plt = P.plt
 GRAY, BLUE = "#9a988f", P.BLUE
@@ -317,26 +316,28 @@ def attention(path) -> None:
 # --------------------------------------------------------------------------- 4. uplift
 
 
+NAMES = {"x5": "X5", "lenta": "«Лента»", "megafon": "МегаФон"}
+COLORS = {"x5": P.SERIES[0], "lenta": P.SERIES[1], "megafon": P.SERIES[2]}
+
+
 def uplift(path) -> None:
-    names = {"x5": "X5", "lenta": "«Лента»", "megafon": "МегаФон"}
-    colors = {"x5": P.SERIES[0], "lenta": P.SERIES[1], "megafon": P.SERIES[2]}
+    """Held-out gain curves: model chosen on one half of customers, curve on the other half."""
+    held = read_table("uplift_heldout_curves")
     style()
     fig, ax = plt.subplots(figsize=SIZE)
     fig.subplots_adjust(left=0.11, right=0.97, top=0.78, bottom=0.17)
     ax.plot([0, 1], [0, 100], color=GRAY, lw=1.6, ls=(0, (4, 3)))
-    handles = [P.Line2D([], [], color=GRAY, lw=1.6, ls=(0, (4, 3)), label="случайный выбор")]
-    for name, title in names.items():
-        try:
-            ranking = read_table(f"h5_{name}_ranking").set_index("model")
-            curves = read_table(f"h5_{name}_curves")
-        except FileNotFoundError:
+    handles = []
+    for name, title in NAMES.items():
+        c = held[held.dataset == name]
+        if c.empty:
             continue
-        best = ranking.loc[[m for m in LEARNERS if m in ranking.index], "qini_auc"].idxmax()
-        c = curves[curves.model == best]
-        y = 100 * c.ig_over_ate.to_numpy()
-        ax.plot(c.phi, y, color=colors[name], lw=2.6)
+        color = COLORS[name]
+        ax.fill_between(c.phi, 100 * c.p05, 100 * c.p95, color=color, alpha=0.15, lw=0)
+        y = 100 * c.ig_over_ate_median.to_numpy()
+        ax.plot(c.phi, y, color=color, lw=2.6)
         y30 = float(np.interp(0.3, c.phi, y))
-        P._point(ax, 0.3, y30, color=colors[name], size=10)
+        P._point(ax, 0.3, y30, color=color, size=10)
         ax.annotate(
             f"{P.ru_number(y30, 0)} %",
             (0.3, y30),
@@ -349,8 +350,9 @@ def uplift(path) -> None:
             bbox={"boxstyle": "round,pad=0.15", "fc": P.SURFACE, "ec": "none", "alpha": 0.9},
             zorder=5,
         )
-        handles.append(P.Line2D([], [], color=colors[name], lw=2.6, label=title))
-    ax.legend(handles=handles[1:] + handles[:1], loc="lower right", frameon=False, fontsize=12)
+        handles.append(P.Line2D([], [], color=color, lw=2.6, label=title))
+    handles.append(P.Line2D([], [], color=GRAY, lw=1.6, ls=(0, (4, 3)), label="случайный выбор"))
+    ax.legend(handles=handles, loc="lower right", frameon=False, fontsize=12)
     ax.axvline(0.3, color=P.AXIS, lw=1.0, zorder=0)
     ax.text(0.31, 4, "30 % клиентов", color=P.INK_2, fontsize=11)
     ax.set_xlim(0, 1)
@@ -359,15 +361,96 @@ def uplift(path) -> None:
     ax.set_ylabel("% эффекта массовой рассылки")
     ax.xaxis.set_major_formatter(P.mpl.ticker.FuncFormatter(lambda x, _: f"{x * 100:.0f} %"))
     ax.grid(axis="x", visible=False)
+    lo = min(np.interp(0.3, g.phi, g.ig_over_ate_median) for _, g in held.groupby("dataset"))
+    hi = max(np.interp(0.3, g.phi, g.ig_over_ate_median) for _, g in held.groupby("dataset"))
     headline(
         fig,
         "Uplift-модель находит тех, на кого рассылка действует",
-        "Рассылка 30 % лучших клиентов даёт 63–131 % эффекта рассылки всем",
+        f"Рассылка 30 % лучших клиентов даёт {P.ru_number(100 * lo, 0)}–"
+        f"{P.ru_number(100 * hi, 0)} % эффекта рассылки всем",
     )
     footnote(
         fig,
-        "Три рандомизированных эксперимента, 1,5 млн клиентов; лучшая модель по Qini,\n"
-        "оценки вне обучающей выборки. Больше 100 % — на части клиентов рассылка вредит.",
+        "Модель выбрана на одной половине клиентов, кривая — на другой; линия — медиана, полоса —\n"
+        "90 % из 100 случайных делений. Больше 100 % — на части клиентов рассылка вредит.",
+    )
+    P._save(fig, path)
+
+
+def deciles(path) -> None:
+    """Observed uplift by decile of predicted uplift (evaluation half)."""
+    d = read_table("uplift_deciles")
+    style()
+    fig, axes = plt.subplots(1, 3, figsize=(11, 5.2), sharey=False)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.74, bottom=0.2, wspace=0.28)
+    for ax, (name, title) in zip(axes, NAMES.items(), strict=True):
+        g = d[d.dataset == name].sort_values("decile")
+        ate = g.ate.iloc[0]
+        v, e = 100 * g.uplift.to_numpy(), 196 * g.se.to_numpy()
+        colors = [BLUE if x > 0 else P.ORANGE for x in v]
+        ax.bar(g.decile, v, color=colors, width=0.72, zorder=3)
+        ax.errorbar(g.decile, v, yerr=e, fmt="none", ecolor=P.INK_2, lw=1, capsize=0, zorder=4)
+        ax.axhline(100 * ate, color=P.INK_2, lw=1, ls=(0, (4, 3)))
+        ax.axhline(0, color=P.INK, lw=0.8)
+        ax.set_title(f"{title}: в среднем +{P.ru_number(100 * ate, 2)} п.п.", loc="left")
+        ax.set_xticks(range(1, 11))
+        ax.grid(axis="x", visible=False)
+        P.ru_ticks(ax, "y")
+    axes[0].set_ylabel("эффект рассылки, п.п. конверсии")
+    fig.supxlabel("дециль прогноза (1 — самые отзывчивые по модели)", y=0.1, fontsize=12)
+    headline(
+        fig,
+        "Рассылка помогает одним клиентам и вредит другим",
+        "Фактический прирост конверсии по децилям прогноза модели (на отложенной половине)",
+    )
+    footnote(
+        fig,
+        "Оранжевым — децили, где рассылка снижает покупки; планки — 95 % интервал; пунктир — "
+        "средний эффект. Модель выбрана на другой половине клиентов.",
+    )
+    P._save(fig, path)
+
+
+def cost(path) -> None:
+    """Gain of targeting over the better of mass mailing and no mailing vs contact cost."""
+    c = read_table("uplift_cost")
+    style()
+    fig, ax = plt.subplots(figsize=SIZE)
+    fig.subplots_adjust(left=0.12, right=0.97, top=0.78, bottom=0.17)
+    handles = []
+    for name, title in NAMES.items():
+        g = c[c.dataset == name]
+        color = COLORS[name]
+        ax.fill_between(
+            g.c_over_ate, 100 * g.gain_p05, 100 * g.gain_p95, color=color, alpha=0.15, lw=0
+        )
+        ax.plot(g.c_over_ate, 100 * g.gain_median, color=color, lw=2.6)
+        handles.append(P.Line2D([], [], color=color, lw=2.6, label=title))
+    ax.axhline(0, color=P.INK, lw=0.9)
+    ax.axvline(1, color=P.AXIS, lw=1)
+    ax.text(
+        1.03,
+        55,
+        "дороже среднего\nэффекта: массовая\nв убыток",
+        color=P.INK_2,
+        fontsize=10.5,
+        va="top",
+    )
+    ax.set_xlim(0, 1.5)
+    ax.set_xlabel("стоимость контакта / средний эффект рассылки")
+    ax.set_ylabel("выигрыш, % эффекта массовой рассылки")
+    ax.legend(handles=handles, loc="upper left", frameon=False, fontsize=12)
+    ax.grid(axis="x", visible=False)
+    P.ru_ticks(ax, "x")
+    headline(
+        fig,
+        "Чем дороже контакт, тем выгоднее адресная рассылка",
+        "Прирост прибыли от рассылки по модели против лучшего из «всем» и «никому»",
+    )
+    footnote(
+        fig,
+        "Модель и охват выбраны на одной половине клиентов, прибыль — на другой; линия — медиана,\n"
+        "полоса — 90 % из 100 делений. Маржа и стоимость контакта в данных не наблюдаются.",
     )
     P._save(fig, path)
 
@@ -377,7 +460,10 @@ def main() -> None:
     ablation(out / "summary_ablation.png")
     effects(out / "summary_effects.png")
     attention(out / "summary_attention.png")
-    uplift(out / "summary_uplift.png")
+    if (get_paths().results / "uplift_heldout_curves.csv").exists():
+        uplift(out / "summary_uplift.png")
+        deciles(out / "summary_deciles.png")
+        cost(out / "summary_cost.png")
     print("summary figures ->", out)
 
 
