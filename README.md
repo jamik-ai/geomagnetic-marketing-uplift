@@ -40,8 +40,12 @@
   с эффектами «месяц × год», погодой, локдауном и поправкой Бенджамини–Хохберга из 64 категорий не значима
   **ни одна**. Сдвиг ряда бурь на год («плацебо») даёт оценки того же порядка, что и настоящие бури.
 - **Стриминг: эффект не подтвердился.** В Kion время просмотра в дни бурь выше на 6,9 % (p по перестановкам 0,036),
-  но после калибровки симуляцией p = 0,09, с поправкой Холма 0,14; повышение начинается за день до бури, а при
-  определении суток бури по UTC оценка была 9,6 %. Прежняя граничная значимость — вероятно, ложноположительная.
+  но после калибровки симуляцией p = 0,09, с поправкой Холма 0,14. Оценка почти целиком держится на одном дне:
+  16.06.2021 просмотры выросли втрое (такой же всплеск 30.06 был без бури), без него эффект +2,2 % (p = 0,34).
+  Аудитория сервиса за полгода выросла впятеро, а 18 из 24 суток бурь пришлись на март–май, поэтому оценка
+  сильно зависит от гибкости тренда (от 10,8 % до 1,7 %). Медианная длительность просмотра +7,7 % — намёк,
+  но поправку Холма не проходит (p = 0,067; без 16.06 — 0,27). `23_kion_density.py` строит ядерные плотности
+  нулевых распределений и бутстрепа.
 - **Прогноз NOAA** различает бури умеренно (ROC AUC 0,775); на потребление прогноз без бури не влияет, и его эффект
   неотличим от эффекта самой бури. Внимание при этом реагирует на прогноз: +12,7 % просмотров статьи Википедии на каждые
   10 п.п. вероятности бури — и в спокойные дни, когда бури нет ни сегодня, ни вчера (+11,2 %).
@@ -49,7 +53,10 @@
   с разной реакцией на бурю (тест равенства эффектов терцилей p = 0,44).
 - **Адресная рассылка работает.** На трёх рандомизированных экспериментах uplift-модели значимо выигрывают у массовой
   рассылки по инкрементальной прибыли; выигрыш растёт со стоимостью коммуникации. Модель и охват выбираются на одной
-  половине клиентов, прибыль оценивается на другой.
+  половине клиентов, прибыль оценивается на другой. 30 % лучших по модели клиентов дают 62 % (X5), 118 % («Лента»)
+  и 131 % (МегаФон) эффекта рассылки всем. В МегаФоне нижним трём децилям рассылка вредит (до −23 п.п. конверсии),
+  в X5 откликаются старшие и редкие покупатели. В X5 адресность окупается, когда контакт стоит больше ≈ 40–50 %
+  среднего эффекта; в «Ленте» и МегаФоне — при любой стоимости (`24_uplift_targeting.py`).
 - **Методологическая находка.** Симуляция показала, что в коротких окнах X5 HAC-ошибка занижает реальную
   неопределённость (1,9 против 4,0 п.п. по перестановкам), а размер HAC-теста завышен до 13 % при номинальных 5 %;
   перестановочный тест тоже завышает размер (до 10 %), когда остатки автокоррелированы. Поэтому p ∈ [0,05; 0,10] не считается
@@ -79,7 +86,7 @@
 | Эксперимент | Клиентов | Эффект рассылки | Qini лучшей модели (случайный отбор) | Прирост прибыли над массовой* |
 |---|---|---|---|---|
 | X5 RetailHero | 200 039 | +3,32 п.п. | 0,017 (0,0005) | медиана +0,0030 m при c/m = 0,02 (выигрыш в 92 % из 100 делений), +0,0077 m при c/m = 0,03 |
-| «Лента» | 687 029 | +0,75 п.п. | 0,032 (−0,0002) | +0,004…0,008 m при c = 0,25…1,0 · τ̄ |
+| «Лента» | 687 029 | +0,75 п.п. | 0,033 (−0,0002) | медиана +0,0025…0,0070 m при c = 0,25…1,0 · τ̄ (выигрыш во всех 100 делениях) |
 | МегаФон | 600 000 | +4,95 п.п. | 0,235 (0,0008) | +0,042…0,056 m при c = 0,25…1,0 · τ̄ |
 
 \* В долях маржи *m* на клиента; τ̄ — средний эффект рассылки; маржа и стоимость рассылки в данных не наблюдаются.
@@ -87,12 +94,21 @@
 на одной половине клиентов, прибыль оценивается на другой, деление повторяется 100 раз. Трансформация класса взвешена
 под долю воздействия (в «Ленте» 75 %).
 
-![IG(φ) / эффект массовой рассылки по трём экспериментам](reports/figures/fig_uplift_curves.png)
+<p align="center">
+  <img src="reports/figures/summary_uplift.png" width="49%" alt="Доля эффекта массовой рассылки при охвате лучших клиентов">
+  <img src="reports/figures/summary_deciles.png" width="49%" alt="Эффект рассылки по децилям прогноза">
+</p>
+<p align="center">
+  <img src="reports/figures/summary_cost.png" width="49%" alt="Выигрыш адресной рассылки в зависимости от стоимости контакта">
+  <img src="reports/figures/summary_kion.png" width="49%" alt="Kion: плотности нулевых распределений и бутстрепа">
+</p>
 
 <details>
 <summary><b>Ещё рисунки</b>: оценки по всем исходам, событийное исследование, прогноз и внимание, мощность тестов</summary>
 
 ![Эффект бури на потребление: оценки и 95 % интервалы](reports/figures/fig_forest_h1_h2.png)
+
+![IG(φ) / эффект массовой рассылки, оценки вне обучающей выборки](reports/figures/fig_uplift_curves.png)
 
 ![Событийное исследование](reports/figures/fig_event_study.png)
 
@@ -201,7 +217,7 @@ flowchart LR
 │   ├── inference.py power.py                             # HAC, перестановки, событийное исследование, мощность
 │   ├── uplift.py segments.py                             # uplift-метрики, сегментация
 │   └── plotting.py download.py sources.py io.py ...      # рисунки, загрузка, реестр источников
-├── scripts/                  # шаги пайплайна 00–22, compare_results.py, build_article.sh
+├── scripts/                  # шаги пайплайна 00–24, compare_results.py, build_article.sh
 ├── app/streamlit_app.py      # обозреватель результатов
 ├── tests/                    # pytest на синтетических данных (данные не нужны)
 ├── data/README.md            # описание данных (самих данных нет)
@@ -258,9 +274,9 @@ by a year (placebo) give the same estimate and there is no dose response; the on
 so substitution above ≈ 4 % is ruled out. X5 receipts: −0.7 % (minimum detectable effect ≈ 12 %); Walmart M5 (397 storm days): +0.5 %, effects above ≈ 1.6 % ruled out. (2) "Significant" shifts in 8 MCC
 categories from a naive storm-vs-quiet comparison vanish with controls and multiple-testing correction (0 of 64).
 An ablation adding controls one at a time shows that seasonality control drives this: naively Walmart sales are +3.3 % on storm days (p = 0.006), with month×year effects +0.5 %.
-(3) Kion streaming time is +6.9 % on storm days, not significant after simulation calibration (p = 0.09) and Holm correction (0.14); it starts the day before the storm.
+(3) Kion streaming time is +6.9 % on storm days, not significant after simulation calibration (p = 0.09) and Holm correction (0.14); almost all of it comes from one service-side spike on 16 June 2021 (+2.2 % without it).
 (4) The NOAA forecast discriminates storms moderately (AUC 0.775); the forecast has no effect on consumption, although public attention (Wikipedia views) responds to it (+12.7 % per 10 pp,
-also on quiet days). A causal forest finds no heterogeneity across customers. (5) Uplift targeting beats mass mailing in incremental profit on all three randomised experiments; six learners are compared (S-, T-, X-, DR-, R-learner, class transformation), and the gain is evaluated over 100 random selection/evaluation splits.
+also on quiet days). A causal forest finds no heterogeneity across customers. (5) Uplift targeting beats mass mailing in incremental profit on all three randomised experiments; six learners are compared (S-, T-, X-, DR-, R-learner, class transformation), and the gain is evaluated over 100 random selection/evaluation splits. Targeting the top 30 % yields 62–131 % of the mass-mailing effect; in MegaFon the bottom three deciles are harmed, and in X5 targeting pays off once the contact cost exceeds ≈ 40–50 % of the average effect.
 (6) In short windows HAC standard errors understate uncertainty (X5: 1.9 vs 4.0 pp by permutation) and HAC size
 reaches 13 % at the nominal 5 %; permutation tests also over-reject (up to 10 %) when residuals are autocorrelated, so
 p-values are additionally calibrated by simulation and minimum detectable effects come from the simulation.
