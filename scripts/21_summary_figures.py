@@ -3,7 +3,8 @@
 Unlike the article figures (dense, many outcomes), each chart here states its conclusion in the
 title and shows only the numbers needed to see it. Sized for a phone screen and a 16:9 slide.
 
-Result: reports/figures/summary_{ablation,effects,attention,uplift}.png
+Result: reports/figures/summary_*.png; the uplift charts are also saved as paper_*.png without the
+title and footnote (the caption carries them) for the preprint.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from geomag.paths import get_paths
 plt = P.plt
 GRAY, BLUE = "#9a988f", P.BLUE
 SIZE = (8.0, 5.6)
+BARE = False  # paper variant: no headline or footnote
 
 
 def style() -> None:
@@ -40,11 +42,15 @@ def style() -> None:
 
 
 def headline(fig, title: str, subtitle: str) -> None:
+    if BARE:
+        return
     fig.text(0.02, 0.985, title, fontsize=18, weight="bold", color=P.INK, va="top")
     fig.text(0.02, 0.915, subtitle, fontsize=12.5, color=P.INK_2, va="top")
 
 
 def footnote(fig, text: str) -> None:
+    if BARE:
+        return
     fig.text(0.02, 0.01, text, fontsize=10, color=P.MUTED, va="bottom")
 
 
@@ -464,6 +470,12 @@ def main() -> None:
         uplift(out / "summary_uplift.png")
         deciles(out / "summary_deciles.png")
         cost(out / "summary_cost.png")
+        global BARE
+        BARE = True
+        uplift(out / "paper_uplift.png")
+        deciles(out / "paper_deciles.png")
+        cost(out / "paper_cost.png")
+        BARE = False
     print("summary figures ->", out)
 
 

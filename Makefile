@@ -66,6 +66,7 @@ format:  ## Автоформатирование
 
 article:  ## Собрать PDF/DOCX статьи (нужны pandoc и Chrome)
 	./scripts/build_article.sh
+	./scripts/build_article.sh preprint
 
 app:  ## Запустить обозреватель результатов (Streamlit)
 	$(PY) -m pip install -q -e ".[app]" && streamlit run app/streamlit_app.py
