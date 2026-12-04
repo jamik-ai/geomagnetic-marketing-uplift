@@ -387,8 +387,12 @@ def deciles(path) -> None:
     """Observed uplift by decile of predicted uplift (evaluation half)."""
     d = read_table("uplift_deciles")
     style()
-    fig, axes = plt.subplots(1, 3, figsize=(11, 5.2), sharey=False)
-    fig.subplots_adjust(left=0.07, right=0.98, top=0.74, bottom=0.2, wspace=0.28)
+    if BARE:  # paper: panels stacked to fit one text column
+        fig, axes = plt.subplots(3, 1, figsize=(7, 7.6))
+        fig.subplots_adjust(left=0.13, right=0.98, top=0.96, bottom=0.08, hspace=0.5)
+    else:
+        fig, axes = plt.subplots(1, 3, figsize=(11, 5.2))
+        fig.subplots_adjust(left=0.07, right=0.98, top=0.74, bottom=0.2, wspace=0.28)
     for ax, (name, title) in zip(axes, NAMES.items(), strict=True):
         g = d[d.dataset == name].sort_values("decile")
         ate = g.ate.iloc[0]
@@ -402,8 +406,12 @@ def deciles(path) -> None:
         ax.set_xticks(range(1, 11))
         ax.grid(axis="x", visible=False)
         P.ru_ticks(ax, "y")
-    axes[0].set_ylabel("эффект рассылки, п.п. конверсии")
-    fig.supxlabel("дециль прогноза (1 — самые отзывчивые по модели)", y=0.1, fontsize=12)
+    if BARE:
+        fig.supylabel("эффект рассылки, п.п. конверсии", x=0.01, fontsize=12)
+        fig.supxlabel("дециль прогноза (1 — самые отзывчивые по модели)", y=0.0, fontsize=12)
+    else:
+        axes[0].set_ylabel("эффект рассылки, п.п. конверсии")
+        fig.supxlabel("дециль прогноза (1 — самые отзывчивые по модели)", y=0.1, fontsize=12)
     headline(
         fig,
         "Рассылка помогает одним клиентам и вредит другим",

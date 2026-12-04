@@ -23,3 +23,6 @@ p:has(> strong:only-child) { break-after: avoid; break-inside: avoid; }
 .wide table { font-size: 7.2pt; margin: 0.6mm 0 0; }
 
 code { overflow-wrap: anywhere; font-size: 90%; }
+/* figures marked {.narrow} stay inside one column at full column width */
+figure:has(img.narrow) { column-span: none; }
+figure img.narrow { max-height: none; width: 100%; }
