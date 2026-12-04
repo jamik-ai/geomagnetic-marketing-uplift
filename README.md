@@ -12,7 +12,7 @@
 ![Данные](https://img.shields.io/badge/данные-не%20включены-lightgrey)
 ![Статус](https://img.shields.io/badge/статус-готовая%20работа-2a78d6)
 
-[**Статья (PDF)**](reports/article.pdf) · [компактная версия](reports/article_2col.pdf) · [Презентация](reports/presentation/presentation.pdf) · [Результаты](reports/results) · [Данные](data/README.md) ·
+[**Препринт (2 колонки)**](reports/preprint_2col.pdf) · [Отчёт о НИР (PDF)](reports/article.pdf) · [компактная версия](reports/article_2col.pdf) · [Презентация](reports/presentation/presentation.pdf) · [Результаты](reports/results) · [Данные](data/README.md) ·
 [Методология](docs/methodology.md) · [Воспроизводимость](docs/reproducibility.md) · [English summary](#english-summary)
 
 </div>
@@ -24,6 +24,13 @@
 (45,8 млн строк чеков), МТС Kion (5,5 млн просмотров) и продажах Walmart M5 — и на трёх рандомизированных
 экспериментах по рассылкам (1,5 млн клиентов). Вывод строится на рандомизационных тестах, симуляции мощности и контроле календаря, погоды
 и сезонности, а не на наивном сравнении «дней бурь со спокойными».
+
+**Препринт** «Персонализация маркетинговых рассылок по индивидуальному эффекту воздействия: три
+рандомизированных эксперимента и геомагнитная активность как контекстный фактор» —
+[`reports/preprint_2col.pdf`](reports/preprint_2col.pdf) (4 стр., две колонки; одноколоночная версия —
+[`preprint.pdf`](reports/preprint.pdf)). Короткая журнальная версия работы: в центре — адресная рассылка
+(кому она помогает, кому вредит и с какой стоимости контакта окупается), геомагнитная активность — как проверенный
+контекстный фактор. Полный отчёт со всеми гипотезами и проверками — [`reports/article.pdf`](reports/article.pdf).
 
 ## Главное
 
@@ -160,8 +167,10 @@ for k in 1 2 3 4 5; do python scripts/15_h5_replication.py lenta --fold $k; done
 python scripts/15_h5_replication.py lenta    # собрать таблицы из сохранённых фолдов
 ```
 
-**Статья, препринт и презентация.** `bash scripts/build_article.sh` собирает `reports/article.{pdf,docx}` и
-`reports/article_latex.zip` — LaTeX-исходник для Overleaf (компилятор XeLaTeX).
+**Отчёт, препринт и презентация.** `bash scripts/build_article.sh` собирает отчёт `reports/article.{pdf,docx}`,
+`bash scripts/build_article.sh preprint` — препринт `reports/preprint{,_2col}.pdf` и `preprint.docx`
+(`make article` собирает оба); заодно создаются `*_latex.zip` — LaTeX-исходники для Overleaf (компилятор XeLaTeX).
+Рисунки препринта `figures/paper_*.png` строит `scripts/21_summary_figures.py`.
 `python scripts/22_build_presentation.py --student "…" --group "…" --supervisor "…"` собирает слайды защиты
 по шаблону ИТМО (`reports/presentation/`); итоговые графики для слайдов — `scripts/21_summary_figures.py`.
 
@@ -223,7 +232,8 @@ flowchart LR
 ├── data/README.md            # описание данных (самих данных нет)
 ├── docs/                     # методология, воспроизводимость
 ├── reports/
-│   ├── article.pdf           # статья (+ article_2col.pdf — компактная версия, article.docx, article.md)
+│   ├── preprint_2col.pdf     # препринт статьи (+ preprint.pdf, preprint.docx, preprint.md)
+│   ├── article.pdf           # отчёт о НИР (+ article_2col.pdf — компактная версия, article.docx, article.md)
 │   ├── presentation/         # слайды защиты (шаблон ИТМО) и их PDF
 │   ├── results/              # таблицы результатов (CSV) — эталон для make reproduce
 │   └── figures/              # рисунки статьи и итоговые графики summary_*.png
@@ -283,6 +293,6 @@ p-values are additionally calibrated by simulation and minimum detectable effect
 
 **Reproduce.** `pip install -e ".[dev]" && make test` (no data needed); `make data prepare analyze figures` for the
 full pipeline (bank transactions are private). The repository contains **no datasets**; see
-[`data/README.md`](data/README.md). Paper: [`reports/article.pdf`](reports/article.pdf), compact version [`reports/article_2col.pdf`](reports/article_2col.pdf), slides [`reports/presentation/presentation.pdf`](reports/presentation/presentation.pdf) (in Russian).
+[`data/README.md`](data/README.md). Preprint (two columns): [`reports/preprint_2col.pdf`](reports/preprint_2col.pdf); full report: [`reports/article.pdf`](reports/article.pdf), compact version [`reports/article_2col.pdf`](reports/article_2col.pdf), slides [`reports/presentation/presentation.pdf`](reports/presentation/presentation.pdf) (in Russian).
 
 </details>
