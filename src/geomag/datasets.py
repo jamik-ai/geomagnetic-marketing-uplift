@@ -148,8 +148,11 @@ def x5_uplift_data(path_dir: Path | None = None) -> tuple[pd.DataFrame, np.ndarr
     d["gender"] = d.gender.map({"F": 0, "M": 1, "U": 2})
     d["age"] = d.age.where(d.age.between(14, 100))
     d["tenure"] = (end - d.first_issue_date).dt.days
-    d["redeem_lag"] = (d.first_redeem_date - d.first_issue_date).dt.days
-    d["never_redeemed"] = d.first_redeem_date.isna().astype(int)
+    # clients.csv records first redemptions up to Nov 2019, i.e. after the mailing, and the mailing
+    # itself changes them: only redemptions seen by the end of the purchase history are features
+    redeemed = d.first_redeem_date.where(d.first_redeem_date < end + pd.Timedelta(days=1))
+    d["redeem_lag"] = (redeemed - d.first_issue_date).dt.days
+    d["never_redeemed"] = redeemed.isna().astype(int)
     features = [
         "age",
         "gender",

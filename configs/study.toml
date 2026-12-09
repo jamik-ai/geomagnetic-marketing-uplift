@@ -96,14 +96,17 @@ cost_ratio_c_over_m = [0.005, 0.01, 0.02, 0.03]    # c/m в долях марж�
 
 [uplift.lenta]
 dataset = "lenta"
-learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7, n_jobs = 8 }
+# Отклик на прошлые SMS/Viber различается между группами на 73 и 24 стандартные ошибки: признаки
+# несут информацию о назначении рассылки, и модель предсказывает группу, а не эффект.
+exclude_features = ["response_sms", "response_viber"]
+learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7 }
 bootstrap_qini = 100
 bootstrap_profit = 100
 cost_ratio_c_over_ate = [0.25, 0.5, 1.0]            # c как доля среднего эффекта рассылки
 
 [uplift.megafon]
 dataset = "megafon"
-learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7, n_jobs = 8 }
+learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7 }
 bootstrap_qini = 100
 bootstrap_profit = 100
 cost_ratio_c_over_ate = [0.25, 0.5, 1.0]

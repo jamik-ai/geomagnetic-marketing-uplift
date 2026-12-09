@@ -4,14 +4,19 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from geomag.datasets import x5_uplift_data
 from geomag.uplift import (
     LEARNERS,
+    assignment_auc,
     ate_and_se,
     balance_table,
+    bootstrap_gain,
     class_transform_target,
     gain_curve,
     incremental_gain,
+    model_features,
     run_experiment,
+    scores_fingerprint,
 )
 
 SECTION = {
@@ -118,3 +123,66 @@ def test_class_transform_weights_recover_uplift_under_unbalanced_assignment():
     unweighted = 2 * z.mean() - 1
     assert weighted == pytest.approx(p1 - p0, abs=0.005)
     assert abs(unweighted - (p1 - p0)) > 0.1
+
+
+def test_class_transform_ranks_assignment_when_a_feature_leaks_it():
+    """Lenta case: no heterogeneity, but a feature is related to the treatment group."""
+    rng = np.random.default_rng(3)
+    n = 20_000
+    t = (rng.random(n) < 0.75).astype(int)
+    x = pd.DataFrame({"noise": rng.normal(size=n), "leak": rng.normal(size=n) + 0.5 * t})
+    params = {**SECTION["learning"], "verbose": -1, "random_state": 0}
+    assert assignment_auc(x, t, params) > 0.6
+    section = {"exclude_features": ["leak"]}
+    clean = model_features(x, section)
+    assert list(clean.columns) == ["noise"]
+    assert assignment_auc(clean, t, params) == pytest.approx(0.5, abs=0.02)
+
+
+def test_scores_fingerprint_depends_on_features_values_and_params():
+    x = pd.DataFrame({"a": np.arange(100.0), "b": 1.0})
+    base = scores_fingerprint(x, {"p": 1})
+    assert base == scores_fingerprint(x.copy(), {"p": 1, "n_jobs": 8})
+    assert base != scores_fingerprint(x, {"p": 2})
+    assert base != scores_fingerprint(x[["a"]], {"p": 1})
+    assert base != scores_fingerprint(x.assign(b=2.0), {"p": 1})
+
+
+def test_bootstrap_gain_covers_a_clear_effect_and_shape(experiment):
+    _, t, y, tau = experiment
+    scores = dict.fromkeys(LEARNERS, tau + 1e-6 * np.arange(len(y)))
+    gain = bootstrap_gain(scores, t, y, [0.125, 0.25], n_boot=20)
+    assert gain.shape == (20, 2)
+    assert (np.percentile(gain, 2.5, axis=0) > 0).all()
+
+
+def test_x5_features_ignore_redemptions_after_the_purchase_history(tmp_path, monkeypatch):
+    raw = tmp_path / "raw" / "x5"
+    raw.mkdir(parents=True)
+    (tmp_path / "interim").mkdir()
+    ids = ["before", "after", "never"]
+    pd.DataFrame({"client_id": ids, "treatment_flg": [1, 0, 1], "target": [1, 1, 0]}).to_csv(
+        raw / "uplift_train.csv.gz", index=False
+    )
+    pd.DataFrame(
+        {
+            "client_id": ids,
+            "first_issue_date": "2018-01-01 10:00:00",
+            "first_redeem_date": ["2019-03-18 20:00:00", "2019-04-02 12:00:00", None],
+            "age": 40,
+            "gender": "F",
+        }
+    ).to_csv(raw / "clients.csv.gz", index=False)
+    pd.DataFrame(
+        {
+            "client_id": ids,
+            "date": pd.Timestamp("2019-01-10"),
+            "total": 100.0,
+            "store": "s",
+            "n_items": 2.0,
+        }
+    ).to_parquet(tmp_path / "interim" / "x5_receipts.parquet")
+    monkeypatch.setenv("GEOMAG_DATA_DIR", str(tmp_path))
+    x, _, _ = x5_uplift_data()
+    assert x.never_redeemed.tolist() == [0, 1, 1]
+    assert x.redeem_lag.notna().tolist() == [True, False, False]

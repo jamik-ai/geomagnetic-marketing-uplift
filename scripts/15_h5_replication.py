@@ -17,7 +17,7 @@ from geomag.config import load_config
 from geomag.datasets import lenta_data, megafon_data
 from geomag.io import save_table
 from geomag.paths import get_paths
-from geomag.uplift import lgbm_params, out_of_fold_scores, run_experiment
+from geomag.uplift import lgbm_params, model_features, out_of_fold_scores, run_experiment
 
 LOADERS = {"lenta": lenta_data, "megafon": megafon_data}
 
@@ -34,7 +34,7 @@ def main() -> None:
         cache = get_paths().interim / "uplift_cache" / name
         if args.fold is not None:
             out_of_fold_scores(
-                x,
+                model_features(x, up[name]),
                 t,
                 y,
                 lgbm_params(up[name]["learning"], up["seed"]),

@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import warnings
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -49,17 +51,58 @@ def class_transform_target(t: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np
     return z, w
 
 
+def model_features(x: pd.DataFrame, section: dict[str, Any]) -> pd.DataFrame:
+    """Drop ``exclude_features`` of the experiment (measured after or because of the treatment)."""
+    return x.drop(columns=section.get("exclude_features", []))
+
+
+def assignment_auc(
+    x: pd.DataFrame, t: np.ndarray, params: dict[str, Any], seed: int = 0, n_max: int = 200_000
+) -> float:
+    """Held-out AUC of predicting the treatment from the features (0.5 under randomisation).
+
+    A value above 0.5 means some features carry information about the assignment. A learner such as
+    the class transformation then ranks customers by assignment probability instead of uplift, and
+    its Qini is inflated.
+    """
+    import lightgbm as lgb
+    from sklearn.metrics import roc_auc_score
+
+    ix = np.random.default_rng(seed).permutation(len(t))[:n_max]
+    train, test = ix[: len(ix) // 2], ix[len(ix) // 2 :]
+    model = lgb.LGBMClassifier(**params).fit(x.iloc[train], t[train])
+    return float(roc_auc_score(t[test], model.predict_proba(x.iloc[test])[:, 1]))
+
+
 def balance_table(x: pd.DataFrame, t: np.ndarray) -> pd.DataFrame:
-    """Стандартизованные разности средних признаков между группами (проверка рандомизации)."""
+    """Стандартизованные разности средних признаков между группами (проверка рандомизации).
+
+    ``z`` — разность в единицах её стандартной ошибки при рандомизации.
+    """
+    e = np.mean(t)
+    se = 1.0 / np.sqrt(len(t) * e * (1.0 - e))
     rows = []
     for col in x.columns:
         v = pd.to_numeric(x[col], errors="coerce")
         if v.notna().sum() == 0 or v.std() == 0:
             continue
-        rows.append(
-            {"feature": col, "std_diff": float((v[t == 1].mean() - v[t == 0].mean()) / v.std())}
-        )
+        d = float((v[t == 1].mean() - v[t == 0].mean()) / v.std())
+        rows.append({"feature": col, "std_diff": d, "z": d / se})
     return pd.DataFrame(rows)
+
+
+def scores_fingerprint(x: pd.DataFrame, params: dict[str, Any]) -> str:
+    """Short hash of the feature names, a sample of their values and the model parameters.
+
+    Part of the cache file name: scores computed with other features are never reused.
+    """
+    sample = x.iloc[:: max(1, len(x) // 2000)]
+    h = hashlib.sha256(json.dumps(list(map(str, x.columns))).encode())
+    h.update(pd.util.hash_pandas_object(sample, index=False).to_numpy().tobytes())
+    h.update(
+        json.dumps({k: v for k, v in params.items() if k != "n_jobs"}, sort_keys=True).encode()
+    )
+    return h.hexdigest()[:10]
 
 
 def out_of_fold_scores(
@@ -87,11 +130,12 @@ def out_of_fold_scores(
 
     warnings.filterwarnings("ignore")
     scores = {k: np.zeros(len(x)) for k in LEARNERS}
+    tag = scores_fingerprint(x, params) if cache_dir is not None else ""
     folds = StratifiedKFold(n_splits, shuffle=True, random_state=seed).split(x, t * 2 + y)
     for fold, (tr, te) in enumerate(folds, start=1):
         cache = None
         if cache_dir is not None:
-            cache = Path(cache_dir) / f"fold{fold}of{n_splits}_seed{seed}_n{len(y)}.npz"
+            cache = Path(cache_dir) / f"fold{fold}of{n_splits}_seed{seed}_n{len(y)}_{tag}.npz"
             if cache.exists():
                 saved = np.load(cache)
                 if set(LEARNERS) <= set(saved.files):
@@ -324,6 +368,38 @@ def repeated_split_profit(
     )
 
 
+def bootstrap_gain(
+    scores: dict[str, np.ndarray],
+    t: np.ndarray,
+    y: np.ndarray,
+    ratios: Iterable[float],
+    n_boot: int,
+    seed: int = 0,
+    phis: np.ndarray | None = None,
+) -> np.ndarray:
+    """Gain over mass mailing in ``n_boot`` customer bootstrap replicates, ``(n_boot, n_ratios)``.
+
+    Unlike the spread over repeated splits (which reuse the same customers and therefore say
+    nothing about sampling error), each replicate splits the customers in half and resamples both
+    halves; the model and the coverage are chosen on one and the gain is measured on the other.
+    """
+    from sklift.metrics import qini_auc_score
+
+    phis = np.linspace(0.02, 1, 50) if phis is None else phis
+    costs = np.asarray(list(ratios))[:, None]
+    rng = np.random.default_rng(seed + 104729)
+    out = np.empty((n_boot, len(costs)))
+    for r in range(n_boot):
+        sel, ev = half_split(len(y), rng)
+        sel, ev = rng.choice(sel, len(sel)), rng.choice(ev, len(ev))
+        best = max(LEARNERS, key=lambda m: qini_auc_score(y[sel], scores[m][sel], t[sel]))
+        ig_sel = gain_curve(scores[best][sel], t[sel], y[sel], phis)
+        ig_ev = gain_curve(scores[best][ev], t[ev], y[ev], phis)
+        k = np.nanargmax(ig_sel[None, :] - costs * phis[None, :], axis=1)
+        out[r] = (ig_ev[k] - costs[:, 0] * phis[k]) - (ig_ev[-1] - costs[:, 0])
+    return out
+
+
 def run_experiment(
     x: pd.DataFrame,
     t: np.ndarray,
@@ -343,6 +419,11 @@ def run_experiment(
     name = section["dataset"]
     n = len(y)
     ate, se = ate_and_se(t, y)
+    params = lgbm_params(section["learning"], seed)
+    balance = balance_table(x, t)
+    balance["used"] = ~balance.feature.isin(section.get("exclude_features", []))
+    auc_all = assignment_auc(x, t, params, seed)
+    x = model_features(x, section)
     summary = pd.DataFrame(
         [
             {
@@ -353,12 +434,12 @@ def run_experiment(
                 "conv_control": y[t == 0].mean(),
                 "ate": ate,
                 "ate_se": se,
+                "assignment_auc_all_features": auc_all,
+                "assignment_auc": assignment_auc(x, t, params, seed),
             }
         ]
     )
-    scores = out_of_fold_scores(
-        x, t, y, lgbm_params(section["learning"], seed), folds, seed, on_fold, cache_dir
-    )
+    scores = out_of_fold_scores(x, t, y, params, folds, seed, on_fold, cache_dir)
     rng = np.random.default_rng(seed)
     scores["Random"] = rng.random(n)
     ranking = ranking_table(scores, t, y, rng, section["bootstrap_qini"], name)
@@ -375,6 +456,8 @@ def run_experiment(
         scores, best, t, y, rng, ratios, section["bootstrap_profit"], name, ate, split=(sel, ev)
     )
     profit_splits = repeated_split_profit(scores, t, y, ratios, name, ate, seed=seed)
+    boot = bootstrap_gain(scores, t, y, ratios, section.get("bootstrap_gain", 200), seed)
+    profit_splits["gain_ci_lo"], profit_splits["gain_ci_hi"] = np.percentile(boot, [2.5, 97.5], 0)
     grid = np.linspace(0.01, 1.0, 100)
     curves = pd.concat(
         [
@@ -392,7 +475,7 @@ def run_experiment(
     )
     return {
         "summary": summary,
-        "balance": balance_table(x, t),
+        "balance": balance,
         "ranking": ranking,
         "profit": profit,
         "profit_splits": profit_splits,
