@@ -4,12 +4,17 @@ Uses the out-of-fold uplift scores cached by scripts 14/15 (run them, or their `
 first). Everything is evaluated honestly: over ``N_SPLITS`` random splits the best learner (by Qini)
 and the coverage are chosen on one half of the customers and evaluated on the other half.
 
-* held-out gain curve IG(phi)/ATE: median and 5-95 % band over the splits (fig. 4 of the summary);
+* held-out gain curve IG(phi)/ATE: median over the splits and a 95 % customer-bootstrap interval;
 * deciles of predicted uplift on the evaluation half: observed uplift with its standard error,
   which shows the customers for whom the mailing lowers conversion;
 * cost: gain of targeting over the better of mass mailing and no mailing, as a function of
   contact cost c / ATE (profit in units of the average effect);
-* profile (X5, Lenta): who is in the top 30 % and in the bottom 20 % by predicted uplift.
+* profile (X5): who is in the top 30 % and in the bottom 20 % by predicted uplift. Lenta has no
+  profile: without the features that leak the assignment its models do not beat random targeting.
+
+``p05``/``p95`` describe the spread over splits of the same customers; ``ci_lo``/``ci_hi`` come
+from ``N_BOOT`` customer bootstrap replicates of the whole selection-evaluation procedure and are
+the ones to use for inference.
 
 Results: reports/results/uplift_{heldout_curves,deciles,cost,profile}.csv
 """
@@ -24,9 +29,16 @@ from geomag.config import load_config
 from geomag.datasets import lenta_data, megafon_data, x5_uplift_data
 from geomag.io import save_table
 from geomag.paths import get_paths
-from geomag.uplift import LEARNERS, gain_curve, half_split, lgbm_params, out_of_fold_scores
+from geomag.uplift import (
+    LEARNERS,
+    gain_curve,
+    half_split,
+    lgbm_params,
+    model_features,
+    out_of_fold_scores,
+)
 
-N_SPLITS = 100
+N_SPLITS, N_BOOT = 100, 200
 GRID = np.linspace(0.01, 1.0, 100)
 COSTS = np.round(np.linspace(0.0, 1.5, 31), 3)  # c / ATE
 LOADERS = {"x5": x5_uplift_data, "lenta": lenta_data, "megafon": megafon_data}
@@ -40,13 +52,6 @@ PROFILE = {
         "recency": "дней с последней покупки",
         "n_store": "число магазинов",
     },
-    "lenta": {
-        "age": "возраст",
-        "children": "детей",
-        "months_from_register": "месяцев в программе",
-        "response_sms": "отклик на прошлые SMS",
-        "response_viber": "отклик на прошлые Viber",
-    },
 }
 
 
@@ -59,6 +64,7 @@ def uplift_by_group(t, y, mask):
 def analyse(name: str, cfg: dict) -> dict[str, pd.DataFrame]:
     up = cfg["uplift"]
     x, t, y = LOADERS[name]()
+    x = model_features(x, up[name])
     scores = out_of_fold_scores(
         x,
         t,
@@ -70,22 +76,28 @@ def analyse(name: str, cfg: dict) -> dict[str, pd.DataFrame]:
     )
     n = len(y)
     rng = np.random.default_rng(up["seed"] + 7)
-    curves, gains, phis, chosen = [], [], [], []
-    for _ in range(N_SPLITS):
-        sel, ev = half_split(n, rng)
+
+    def evaluate(sel, ev):
+        """Choose the learner and the coverage on ``sel``; gain curve and profit gain on ``ev``."""
         best = max(LEARNERS, key=lambda m: qini_auc_score(y[sel], scores[m][sel], t[sel]))
-        chosen.append(best)
-        ate_sel = y[sel][t[sel] == 1].mean() - y[sel][t[sel] == 0].mean()
-        ate_ev = y[ev][t[ev] == 1].mean() - y[ev][t[ev] == 0].mean()
-        ig_sel = gain_curve(scores[best][sel], t[sel], y[sel], GRID) / ate_sel
-        ig_ev = gain_curve(scores[best][ev], t[ev], y[ev], GRID) / ate_ev
-        curves.append(ig_ev)
+        ig_sel = gain_curve(scores[best][sel], t[sel], y[sel], GRID)
+        ig_ev = gain_curve(scores[best][ev], t[ev], y[ev], GRID)
+        ig_sel, ig_ev = ig_sel / ig_sel[-1], ig_ev / ig_ev[-1]
         # coverage chosen on the selection half for each cost, profit evaluated on the other half
         k = np.nanargmax(ig_sel[None, :] - COSTS[:, None] * GRID[None, :], axis=1)
         # baseline: the better of mailing everyone and mailing no one
-        gains.append((ig_ev[k] - COSTS * GRID[k]) - np.maximum(1 - COSTS, 0))
-        phis.append(GRID[k])
-    curves, gains, phis = map(np.array, (curves, gains, phis))
+        gain = (ig_ev[k] - COSTS * GRID[k]) - np.maximum(1 - COSTS, 0)
+        return best, ig_ev, gain, GRID[k]
+
+    runs = [evaluate(*half_split(n, rng)) for _ in range(N_SPLITS)]
+    chosen = [r[0] for r in runs]
+    curves, gains, phis = (np.array([r[i] for r in runs]) for i in (1, 2, 3))
+    boot = []
+    for _ in range(N_BOOT):
+        sel, ev = half_split(n, rng)
+        boot.append(evaluate(rng.choice(sel, len(sel)), rng.choice(ev, len(ev)))[1:3])
+    curves_ci = np.nanpercentile([b[0] for b in boot], [2.5, 97.5], axis=0)
+    gains_ci = np.percentile([b[1] for b in boot], [2.5, 97.5], axis=0)
     held = pd.DataFrame(
         {
             "dataset": name,
@@ -93,6 +105,8 @@ def analyse(name: str, cfg: dict) -> dict[str, pd.DataFrame]:
             "ig_over_ate_median": np.nanmedian(curves, 0),
             "p05": np.nanpercentile(curves, 5, 0),
             "p95": np.nanpercentile(curves, 95, 0),
+            "ci_lo": curves_ci[0],
+            "ci_hi": curves_ci[1],
         }
     )
     cost = pd.DataFrame(
@@ -102,6 +116,8 @@ def analyse(name: str, cfg: dict) -> dict[str, pd.DataFrame]:
             "gain_median": np.median(gains, 0),
             "gain_p05": np.percentile(gains, 5, 0),
             "gain_p95": np.percentile(gains, 95, 0),
+            "gain_ci_lo": gains_ci[0],
+            "gain_ci_hi": gains_ci[1],
             "share_positive": (gains > 0).mean(0),
             "phi_median": np.median(phis, 0),
         }
