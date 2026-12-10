@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from geomag.config import load_config
-from geomag.datasets import load_short_series
+from geomag.datasets import load_context, load_short_series
 from geomag.inference import (
     block_permutation_test,
     daily_design,
@@ -31,13 +31,21 @@ def main() -> None:
     inf = cfg["inference"]
     weather = inf["weather_controls"]
     frames = load_short_series(cfg)
+    full_storm = load_context().storm  # storms just outside the window
     events, perms = [], []
     for name, (source, column) in SERIES.items():
         key = source.lower()
         df = frames[source].dropna(subset=weather)
         y = np.log(df[column]).to_numpy()
         _, ctrl = daily_design(df, inf["spline_df"][key], weather)
-        es = event_study(y, df, ctrl, tuple(inf["event_study_leads_lags"]), inf["hac_maxlags"][key])
+        es = event_study(
+            y,
+            df,
+            ctrl,
+            tuple(inf["event_study_leads_lags"]),
+            inf["hac_maxlags"][key],
+            full_storm=full_storm,
+        )
         events.append(es.assign(source=name))
         obs, p = block_permutation_test(
             y,

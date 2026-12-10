@@ -171,6 +171,25 @@ def test_event_study_structure_and_no_pretrend():
     assert es.joint_lead_p.iloc[0] > 0.01  # предтрендов нет по построению
 
 
+@pytest.mark.parametrize("delay", [-2, 1, 4])
+def test_event_study_time_axis(delay):
+    """An outcome moving ``delay`` days after a storm must load on k = delay, not on -delay."""
+    df = _frame(n=600, seed=4)
+    rng = np.random.default_rng(4)
+    y = 0.3 * df.storm.shift(delay).fillna(0).to_numpy() + rng.standard_normal(len(df)) * 0.05
+    es = event_study(y, df, np.empty((len(df), 0)), maxlags=5).set_index("k").beta_pct
+    assert es[delay] == pytest.approx(30.0, abs=3.0)
+    assert es.drop(delay).abs().max() < 5.0
+
+
+def test_event_study_uses_storms_outside_the_window():
+    full = _frame(n=300, seed=5)
+    df = full.iloc[100:200]
+    y = 0.3 * full.storm.shift(3).reindex(df.index).to_numpy()  # noiseless
+    es = event_study(y, df, np.empty((len(df), 0)), full_storm=full.storm).set_index("k")
+    assert es.beta_pct[3] == pytest.approx(30.0, abs=1e-6)
+
+
 def test_holm_adjust_matches_statsmodels():
     p = [0.011, 0.073, 0.076, 0.905, 0.2]
     expected = multipletests(p, method="holm")[1]

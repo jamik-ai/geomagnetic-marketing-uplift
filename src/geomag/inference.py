@@ -210,13 +210,18 @@ def event_study(
     leads_lags: tuple[int, int] = (-3, 5),
     maxlags: int = 7,
     storm: str = "storm",
+    full_storm: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Эффекты бури в днях k = -3 ... +5 относительно дня бури и совместный тест предтрендов.
 
-    Коэффициент при k < 0 — «будущая» буря (должен быть нулевым), при k >= 0 — эффект через k дней.
+    Регрессор при k равен ``S_{t-k}``: при k < 0 это будущая буря (исход за |k| дней до неё,
+    коэффициент должен быть нулевым), при k >= 0 — эффект через k дней после бури.
+    ``full_storm`` — ряд бурь за более длинный период; без него дни за краями окна считаются
+    спокойными.
     """
     ks = list(range(leads_lags[0], leads_lags[1] + 1))
-    s = np.column_stack([frame[storm].shift(-k).fillna(0).to_numpy() for k in ks])
+    source = frame[storm] if full_storm is None else full_storm
+    s = np.column_stack([source.shift(k).reindex(frame.index).fillna(0).to_numpy() for k in ks])
     res = fit_hac(y, s, ctrl, maxlags)
     lead_idx = [i for i, k in enumerate(ks) if k < 0]
     restr = np.zeros((len(lead_idx), len(res.params)))
