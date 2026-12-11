@@ -10,6 +10,7 @@ from statsmodels.stats.multitest import multipletests
 from geomag.inference import (
     block_permutation_distribution,
     block_permutation_test,
+    calendar_placebo,
     cumulative_effect,
     daily_design,
     event_study,
@@ -188,6 +189,17 @@ def test_event_study_uses_storms_outside_the_window():
     y = 0.3 * full.storm.shift(3).reindex(df.index).to_numpy()  # noiseless
     es = event_study(y, df, np.empty((len(df), 0)), full_storm=full.storm).set_index("k")
     assert es.beta_pct[3] == pytest.approx(30.0, abs=1e-6)
+
+
+def test_calendar_placebo_recovers_the_effect_only_at_the_true_shift():
+    history = _frame(n=900, seed=6).storm
+    dates = history.index[500:]
+    y = 0.2 * history.shift(40).reindex(dates).to_numpy()
+    draws = calendar_placebo(y, history, dates, np.empty((len(dates), 0)), range(30, 200))
+    assert draws[10] == pytest.approx(0.2)
+    assert np.abs(np.delete(draws, 10)).max() < 0.1
+    with pytest.raises(ValueError):
+        calendar_placebo(y, history, dates, np.empty((len(dates), 0)), [600])
 
 
 def test_holm_adjust_matches_statsmodels():

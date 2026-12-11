@@ -9,6 +9,7 @@ import pandas as pd
 
 from .channels import get_channels
 from .config import load_config, window
+from .context import daily_kp, read_kp_3hourly
 from .paths import get_paths
 from .prepare import channel_series
 
@@ -19,6 +20,16 @@ def load_context() -> pd.DataFrame:
     """Суточный контекст (Kp, погода, календарь) из ``data/processed/context_daily.csv``."""
     path = get_paths().processed / "context_daily.csv"
     return pd.read_csv(path, index_col=0, parse_dates=True)
+
+
+def load_storm_history(cfg: dict | None = None) -> pd.Series:
+    """Индикатор бури с 1932 г. (сутки по местному времени): календари для плацебо-тестов."""
+    storm = (cfg or load_config())["storm"]
+    kp3 = read_kp_3hourly(get_paths().raw / "kp" / "Kp_ap_since_1932.txt")
+    end = str(kp3.date.max().date())
+    return daily_kp(
+        kp3, "1932-01-02", end, storm["kp_threshold"], utc_offset_hours=storm["utc_offset_hours"]
+    ).storm
 
 
 def load_forecasts() -> pd.DataFrame:
@@ -49,9 +60,10 @@ def load_short_series(cfg: dict | None = None) -> dict[str, pd.DataFrame]:
 
 
 def bank_dates(cfg: dict | None = None) -> pd.DatetimeIndex:
-    """Календарь банковского окна."""
-    start, end = window(cfg or load_config(), "bank")
-    return pd.date_range(start, end)
+    """Календарь банковского окна без дней, за которые выгрузка неполная."""
+    cfg = cfg or load_config()
+    dates = pd.date_range(*window(cfg, "bank"))
+    return dates.difference(pd.DatetimeIndex(cfg["windows"].get("bank_exclude_days", [])))
 
 
 def load_bank_daily_mcc() -> pd.DataFrame:

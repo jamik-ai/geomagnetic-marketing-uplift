@@ -200,6 +200,31 @@ def block_permutation_test(
     return obs, float(p)
 
 
+def calendar_placebo(
+    y: np.ndarray,
+    storm_history: pd.Series,
+    dates: pd.DatetimeIndex,
+    ctrl: np.ndarray,
+    shifts: Iterable[int],
+) -> np.ndarray:
+    """Оценки эффекта «бури» для реальных календарей бурь, сдвинутых на ``shifts`` суток.
+
+    Сдвиг сохраняет кластеры бурь и их связь с сезоном солнечной активности, но разрывает связь с
+    датами исхода. Распределение показывает, какие оценки спецификация даёт без эффекта; одиночный
+    сдвиг — лишь одна точка этого распределения, а соседние сдвиги почти совпадают.
+    """
+    q = residualizer(ctrl)
+    ty = y - q @ (q.T @ y)
+    out = []
+    for k in shifts:
+        s = storm_history.reindex(dates - pd.Timedelta(days=int(k))).to_numpy(dtype=float)
+        if np.isnan(s).any():
+            raise ValueError(f"сдвиг {k}: ряд бурь не покрывает окно")
+        ts = s - q @ (q.T @ s)
+        out.append(ts @ ty / (ts @ ts))
+    return np.array(out)
+
+
 # --------------------------------------------------------------------------- прочее
 
 

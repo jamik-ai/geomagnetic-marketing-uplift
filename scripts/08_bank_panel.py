@@ -4,7 +4,7 @@ H2 оценивается как регрессия разности логар�
 контролями; это эквивалентно дифференциальной спецификации с дневными фиксированными эффектами
 и полным взаимодействием контролей с индикатором онлайн-канала.
 
-Результаты: reports/results/bank_h1_h2.csv, bank_mcc_table.csv
+Результаты: reports/results/bank_h1_h2.csv, bank_placebo.csv, bank_mcc_table.csv
 """
 
 from __future__ import annotations
@@ -16,10 +16,11 @@ from statsmodels.stats.multitest import multipletests
 
 from geomag.channels import get_channels
 from geomag.config import load_config, window
-from geomag.datasets import bank_dates, bank_panel, load_context, log_count
+from geomag.datasets import bank_dates, bank_panel, load_storm_history, log_count
 from geomag.inference import (
     block_permutation_test,
     calendar_controls,
+    calendar_placebo,
     cumulative_effect,
     fit_hac,
     lag_matrix,
@@ -96,9 +97,9 @@ def main() -> None:
     g1 = frame.storm_g1.to_numpy(dtype=float)
     add("ln_tx[offline], Kp>=5 (G1)", log_count(offline.n).to_numpy(), s=g1)
     add("ln_tx[online], Kp>=5 (G1)", log_count(online.n).to_numpy(), s=g1)
-    full_storm = load_context().storm  # полный ряд бурь нужен для сдвигов за пределы окна
+    history = load_storm_history(cfg)  # для сдвигов за пределы окна нужны реальные бури до 2018 г.
     for shift in inf["placebo_shifts_days"]:
-        placebo = full_storm.shift(shift).reindex(dates).fillna(0).to_numpy(dtype=float)
+        placebo = history.shift(shift).reindex(dates).to_numpy(dtype=float)
         add(
             f"PLACEBO storm shifted {shift}d: ln_tx[offline]",
             log_count(offline.n).to_numpy(),
@@ -109,6 +110,36 @@ def main() -> None:
     save_table(table, "bank_h1_h2")
     with pd.option_context("display.width", 220):
         print(table.round(3).to_string())
+
+    # распределение оценок для всех сдвигов календаря бурь, а не для трёх почти одинаковых
+    first, last = inf["calendar_placebo_shifts"]
+    shifts = np.arange(first, last + 1)
+    day = shifts % 365.25
+    same_season = np.minimum(day, 365.25 - day) <= 10
+    placebo_rows = []
+    for label, y in (
+        ("ln_tx[all]", log_count(series["all"].n).to_numpy()),
+        ("ln_tx[offline]", log_count(offline.n).to_numpy()),
+        ("ln_tx[online]", log_count(online.n).to_numpy()),
+        ("H2 diff", diff_n),
+    ):
+        obs = fit_hac(y, storm[:, None], ctrl, maxlags).params[1]
+        draws = calendar_placebo(y, history, dates, ctrl, shifts)
+        for sample, d in (("all shifts", draws), ("same season", draws[same_season])):
+            placebo_rows.append(
+                {
+                    "outcome": label,
+                    "sample": sample,
+                    "n_calendars": len(d),
+                    "beta_pct": 100 * obs,
+                    "placebo_mean_pct": 100 * d.mean(),
+                    "placebo_sd_pct": 100 * d.std(),
+                    "p_placebo": (1 + np.sum(np.abs(d) >= abs(obs))) / (len(d) + 1),
+                }
+            )
+    placebo_table = pd.DataFrame(placebo_rows)
+    save_table(placebo_table, "bank_placebo")
+    print(placebo_table.round(3).to_string())
 
     # MCC-уровень: отдельная регрессия по каждой категории, FDR по Бенджамини–Хохбергу
     totals = daily_mcc.groupby("mcc").n.sum()

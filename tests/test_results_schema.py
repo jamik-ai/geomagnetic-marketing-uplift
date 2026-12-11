@@ -30,6 +30,7 @@ SCHEMA = {
     "h1_perm_beta0": ["source", "beta0_pct", "p_perm", "p_holm"],
     "kion_robust": ["spec", "beta_pct", "se_pct", "p_perm", "n", "storm_days"],
     "bank_h1_h2": ["outcome", "lags", "beta_pct", "se_pct", "p_hac", "p_perm", "n", "storm_days"],
+    "bank_placebo": ["outcome", "sample", "n_calendars", "beta_pct", "placebo_sd_pct", "p_placebo"],
     "bank_mcc_table": ["mcc", "n_total", "beta_pct", "se_pct", "p", "channel", "q_bh", "sig_q05"],
     "bank_h4_segments": ["channel", "seg", "beta_pct", "se_pct", "wald_p_equal"],
     "bank_h4_profiles": ["seg", "share", "n_tx", "sh_on"],
