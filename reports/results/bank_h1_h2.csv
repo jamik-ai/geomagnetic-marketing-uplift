@@ -1,30 +1,30 @@
 outcome,lags,beta_pct,se_pct,p_hac,p_perm,n,storm_days
-ln_tx[offline],0,2.412,1.686,0.152,0.074,1688,231
-ln_tx[offline],3,4.207,3.532,,0.357,1688,231
-ln_ticket[offline],0,0.125,0.471,0.791,0.793,1688,231
-ln_tx[online],0,0.854,1.118,0.445,0.486,1688,231
-ln_tx[online],3,0.655,2.495,,0.864,1688,231
-ln_ticket[online],0,-0.673,1.457,0.644,0.669,1688,231
-ln_tx[delivery_5814],0,2.783,1.536,0.07,0.034,1688,231
-ln_tx[delivery_5814],3,3.748,3.005,,0.364,1688,231
-ln_ticket[delivery_5814],0,-0.775,0.67,0.247,0.274,1688,231
-ln_tx[all],0,2.1,1.253,0.094,0.045,1688,231
-ln_tx[all],3,3.171,2.441,,0.351,1688,231
-ln_ticket[all],0,0.513,1.062,0.629,0.579,1688,231
-H2 diff: ln_tx[online]-ln_tx[offline],0,-1.558,1.444,0.281,0.304,1688,231
-H2 diff: ln_tx[online]-ln_tx[offline],3,-3.552,3.564,,0.436,1688,231
-H2 diff: ln_ticket[online]-ln_ticket[offline],0,-0.797,1.486,0.592,0.622,1688,231
-online share (pp),0,-0.088,0.073,0.228,0.289,1688,231
-ln_tx[online excl. 4814 telecom],0,0.025,1.783,0.989,0.99,1688,231
-H2 diff excl. 4814,0,-2.388,1.386,0.085,0.133,1688,231
-NO DAY-OF-MONTH FE: ln_tx[all],0,2.437,1.163,0.036,0.025,1688,231
-NO DAY-OF-MONTH FE: ln_tx[offline],0,2.537,1.514,0.094,0.06,1688,231
-NO DAY-OF-MONTH FE: H2 diff,0,0.573,1.612,0.722,0.714,1688,231
-"ln_tx[offline], Kp>=5 (G1)",0,2.378,1.556,0.126,0.217,1688,65
-"ln_tx[online], Kp>=5 (G1)",0,0.801,1.688,0.635,0.723,1688,65
-PLACEBO storm shifted 364d: ln_tx[offline],0,1.208,1.046,0.248,0.455,1688,148
-PLACEBO storm shifted 364d: H2 diff,0,-0.909,1.388,0.512,0.611,1688,148
-PLACEBO storm shifted 365d: ln_tx[offline],0,2.428,1.172,0.038,0.113,1688,148
-PLACEBO storm shifted 365d: H2 diff,0,-1.101,1.361,0.419,0.528,1688,148
-PLACEBO storm shifted 371d: ln_tx[offline],0,2.61,1.141,0.022,0.092,1688,148
-PLACEBO storm shifted 371d: H2 diff,0,-2.484,1.763,0.159,0.164,1688,148
+ln_tx[offline],0,0.766,0.527,0.146,0.196,1684,231
+ln_tx[offline],3,1.498,1.057,,0.37,1684,231
+ln_ticket[offline],0,-0.011,0.439,0.981,0.981,1684,231
+ln_tx[online],0,0.364,0.976,0.709,0.752,1684,231
+ln_tx[online],3,-0.049,2.371,,0.989,1684,231
+ln_ticket[online],0,-0.716,1.459,0.624,0.633,1684,231
+ln_tx[delivery_5814],0,1.443,0.827,0.081,0.068,1684,231
+ln_tx[delivery_5814],3,1.95,1.702,,0.414,1684,231
+ln_ticket[delivery_5814],0,-0.869,0.683,0.203,0.226,1684,231
+ln_tx[all],0,0.937,0.562,0.095,0.121,1684,231
+ln_tx[all],3,1.553,1.18,,0.378,1684,231
+ln_ticket[all],0,1.162,0.876,0.185,0.135,1684,231
+H2 diff: ln_tx[online]-ln_tx[offline],0,-0.402,0.989,0.684,0.722,1684,231
+H2 diff: ln_tx[online]-ln_tx[offline],3,-1.547,2.457,,0.662,1684,231
+H2 diff: ln_ticket[online]-ln_ticket[offline],0,-0.705,1.478,0.633,0.65,1684,231
+online share (pp),0,-0.021,0.036,0.566,0.608,1684,231
+ln_tx[online excl. 4814 telecom],0,-1.098,1.276,0.39,0.465,1684,231
+H2 diff excl. 4814,0,-1.864,1.349,0.167,0.227,1684,231
+NO DAY-OF-MONTH FE: ln_tx[all],0,1.48,0.655,0.024,0.036,1684,231
+NO DAY-OF-MONTH FE: ln_tx[offline],0,1.152,0.586,0.049,0.086,1684,231
+NO DAY-OF-MONTH FE: H2 diff,0,1.61,1.23,0.19,0.209,1684,231
+"ln_tx[offline], Kp>=5 (G1)",0,1.113,0.955,0.244,0.291,1684,65
+"ln_tx[online], Kp>=5 (G1)",0,0.402,1.607,0.803,0.852,1684,65
+PLACEBO storm shifted 364d: ln_tx[offline],0,-0.12,0.451,0.79,0.826,1684,242
+PLACEBO storm shifted 364d: H2 diff,0,-0.437,1.04,0.674,0.708,1684,242
+PLACEBO storm shifted 365d: ln_tx[offline],0,1.046,0.557,0.06,0.051,1684,242
+PLACEBO storm shifted 365d: H2 diff,0,-0.474,0.967,0.624,0.68,1684,242
+PLACEBO storm shifted 371d: ln_tx[offline],0,0.567,0.566,0.317,0.277,1684,243
+PLACEBO storm shifted 371d: H2 diff,0,-1.977,1.257,0.116,0.092,1684,243

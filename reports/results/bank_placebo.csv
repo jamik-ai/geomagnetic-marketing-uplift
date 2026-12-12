@@ -1,0 +1,9 @@
+outcome,sample,n_calendars,beta_pct,placebo_mean_pct,placebo_sd_pct,p_placebo
+ln_tx[all],all shifts,5201,0.937,-0.002,0.639,0.137
+ln_tx[all],same season,303,0.937,0.113,0.614,0.132
+ln_tx[offline],all shifts,5201,0.766,-0.002,0.613,0.209
+ln_tx[offline],same season,303,0.766,0.08,0.582,0.194
+ln_tx[online],all shifts,5201,0.364,-0.004,1.182,0.746
+ln_tx[online],same season,303,0.364,0.093,1.207,0.783
+H2 diff,all shifts,5201,-0.402,-0.002,1.178,0.721
+H2 diff,same season,303,-0.402,0.013,1.169,0.753
