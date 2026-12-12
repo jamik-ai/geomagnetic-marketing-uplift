@@ -54,9 +54,10 @@ ekb = [56.84, 60.61]
 kazan = [55.79, 49.12]
 
 [forecast]                  # архив NOAA SWPC RSGA
-threshold = 30              # «прогноз бури»: P(Active), средние широты, >= 30 %
-sensitivity_thresholds = [20, 30, 40]
-skill_thresholds = [30, 50, 70]
+threshold = 40              # «прогноз бури»: P(Kp >= 4) = Active + Minor + Major, средние широты
+                            # порог выбран по распределению прогноза (≈ четверть суток), не по исходам
+sensitivity_thresholds = [30, 40, 50]
+skill_thresholds = [30, 40, 50, 70]
 horizon_days = 1
 attention_quantile = 0.6666666666666666    # верхняя треть остатка просмотров = «высокое внимание»
 

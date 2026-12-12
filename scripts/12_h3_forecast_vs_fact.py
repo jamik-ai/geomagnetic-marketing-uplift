@@ -1,7 +1,7 @@
 """H3: матрица «прогноз × факт» на архиве прогнозов NOAA и непрерывная спецификация.
 
 Ячейки: F=1,S=0 (ожидание: прогноз без бури), F=0,S=1 (физиология: буря без прогноза), F=1,S=1.
-Непрерывная спецификация: ln Y = ... + a S_t + b P(Active)/10 — реакция на прогноз при
+Непрерывная спецификация: ln Y = ... + a S_t + b P(Kp>=4)/10 — реакция на прогноз при
 зафиксированной фактической буре.
 
 Результаты: reports/results/h3_noaa_2x2.csv, h3_noaa_continuous.csv
@@ -28,7 +28,7 @@ def main() -> None:
     jobs = {}  # название -> (таблица, исход, тип контролей)
     if bank_available():
         _, series, bank = bank_panel(cfg)
-        bank = bank.assign(pa1=forecast_series(fc, bank.index, fcfg["horizon_days"]))
+        bank = bank.assign(p_fc=forecast_series(fc, bank.index, fcfg["horizon_days"]))
         bank["off"] = log_count(series["offline"].n)
         bank["on"] = log_count(series["online"].n)
         bank["diff"] = bank.on - bank.off
@@ -38,7 +38,7 @@ def main() -> None:
     short = load_short_series(cfg)
     for key in short:
         short[key] = short[key].assign(
-            pa1=forecast_series(fc, short[key].index, fcfg["horizon_days"])
+            p_fc=forecast_series(fc, short[key].index, fcfg["horizon_days"])
         )
     x5, kion = short["X5"], short["Kion"]
     jobs |= {
@@ -49,7 +49,7 @@ def main() -> None:
     }
     rows, cont = [], []
     for name, (frame, ycol, kind) in jobs.items():
-        df = frame.dropna(subset=["pa1", "storm", *weather, ycol])
+        df = frame.dropna(subset=["p_fc", "storm", *weather, ycol])
         y, storm = df[ycol].to_numpy(), df.storm.to_numpy()
         if kind == "bank":
             ctrl = monthly_fe_controls(
@@ -63,7 +63,7 @@ def main() -> None:
             ctrl = daily_design(df, inf["spline_df"][kind], weather)[1]
         maxlags = inf["hac_maxlags"][kind]
         for thr in fcfg["sensitivity_thresholds"]:
-            f = (df.pa1.to_numpy() >= thr).astype(float)
+            f = (df.p_fc.to_numpy() >= thr).astype(float)
             cells = {"f10": f * (1 - storm), "f01": (1 - f) * storm, "f11": f * storm}
             x = sm.add_constant(np.column_stack([cells["f10"], cells["f01"], cells["f11"], ctrl]))
             res = sm.OLS(y, x).fit(cov_type="HAC", cov_kwds={"maxlags": maxlags})
@@ -86,7 +86,7 @@ def main() -> None:
                         "p_expect_eq_physio": p_eq,
                     }
                 )
-        x = sm.add_constant(np.column_stack([storm, df.pa1.to_numpy() / 10, ctrl]))
+        x = sm.add_constant(np.column_stack([storm, df.p_fc.to_numpy() / 10, ctrl]))
         res = sm.OLS(y, x).fit(cov_type="HAC", cov_kwds={"maxlags": maxlags})
         cont.append(
             {

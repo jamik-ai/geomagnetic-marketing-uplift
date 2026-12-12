@@ -34,6 +34,7 @@ def test_load_forecasts_builds_long_table(tmp_path, rsga_sample):
     assert len(fc) == 6 and set(fc.h) == {1, 2, 3}
     first = fc[(fc.issue == "2019-03-15") & (fc.h == 1)].iloc[0]
     assert first.target == pd.Timestamp("2019-03-16") and first.p_active == 10
+    assert first.p_storm == 16  # 10 + 5 + 1: состояния взаимоисключающие
     third = fc[(fc.issue == "2019-03-15") & (fc.h == 3)].iloc[0]
     assert third.target == pd.Timestamp("2019-03-18") and third.ap_pred == 5
 
@@ -55,6 +56,7 @@ def test_forecast_skill_perfect_forecast_has_unit_auc():
                     "p_active": 5 + 60 * storm,
                     "p_minor": 1 + 10 * storm,
                     "p_major": 0,
+                    "p_storm": 6 + 70 * storm,
                     "ap_pred": 5 + 20 * storm,
                 }
             )
@@ -62,5 +64,5 @@ def test_forecast_skill_perfect_forecast_has_unit_auc():
     skill = forecast_skill(pd.concat(rows), ctx, thresholds=(30,))
     auc = skill.dropna(subset=["auc_vs_storm"])
     assert (auc.auc_vs_storm == 1.0).all()
-    thr = skill[skill.score == "P(Active)>=30%"]
+    thr = skill[skill.score == "P(Kp>=4)>=30%"]
     assert (thr.precision == 1.0).all() and (thr.recall == 1.0).all()

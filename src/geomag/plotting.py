@@ -377,7 +377,7 @@ def plot_attention_timeline(
     _point(axes[1], f.index, f.values, size=4.5)
     axes[1].set_ylim(0, 60)
     axes[1].set_title(
-        "Прогноз NOAA: вероятность «Active» на день, выпущенный накануне, %", fontsize=9
+        "Прогноз NOAA: вероятность бури (Kp ≥ 4) на день, выпущенный накануне, %", fontsize=9
     )
     cols = list(views.columns)
     axes[2].plot(v.index, v[cols[0]], color=BLUE, lw=1.8, label="«Геомагнитная буря»")
@@ -404,11 +404,11 @@ def plot_attention_timeline(
 
 
 def plot_forecast_roc(roc: pd.DataFrame, skill: pd.DataFrame, path: str | Path) -> Path:
-    """ROC-кривые прогноза P(Active) по горизонтам 1–3 суток."""
+    """ROC-кривые прогноза P(Kp >= 4) по горизонтам 1–3 суток."""
     apply_style()
     fig, ax = plt.subplots(figsize=(4.4, 4.2))
     ax.plot([0, 1], [0, 1], color=AXIS, lw=1.0)
-    auc = skill[skill.score == "P(Active), mid-lat"].set_index("h").auc_vs_storm
+    auc = skill[skill.score == "P(Kp>=4)"].set_index("h").auc_vs_storm
     for h, color in zip((1, 2, 3), (BLUE, ORANGE, AQUA), strict=True):
         d = roc[roc.h == h]
         ax.plot(
