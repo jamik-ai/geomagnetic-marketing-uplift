@@ -1,2 +1,2 @@
-dataset,n,treated_share,conv_treated,conv_control,ate,ate_se
-x5,200039,0.499808,0.636511,0.60328,0.033231,0.002169
+dataset,n,treated_share,conv_treated,conv_control,ate,ate_se,assignment_auc_all_features,assignment_auc
+x5,200039,0.499808,0.636511,0.60328,0.033231,0.002169,0.499635,0.499635
