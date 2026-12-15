@@ -26,7 +26,7 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 5 | `05_h1_daily_series.py` | ряды X5, Kion | `h1_series.csv` | секунды |
 | 6 | `06_h1_event_study.py` | ряды X5, Kion | `h1_event_study.csv`, `h1_perm_beta0.csv` | секунды |
 | 7 | `07_kion_robustness.py` | ряд Kion | `kion_robust.csv` | секунды |
-| 8 | `08_bank_panel.py` | банк | `bank_h1_h2.csv`, `bank_mcc_table.csv` | ≈ 1 мин |
+| 8 | `08_bank_panel.py` | банк | `bank_h1_h2.csv`, `bank_placebo.csv`, `bank_mcc_table.csv` | ≈ 1 мин |
 | 9 | `09_h4_segments_x5.py` | чеки X5 | `h4_*.csv` | ≈ 3 мин |
 | 10 | `10_h4_segments_bank.py` | банк (CSV) | `bank_h4_*.csv` | ≈ 6 мин |
 | 11 | `11_noaa_forecast.py` | отчёты RSGA | `processed/noaa_forecast_long.csv`, `noaa_forecast_*.csv` | секунды |
@@ -64,7 +64,7 @@ p-значения рандомизационных тестов — с допу
 ## Тесты и контроль качества
 
 ```bash
-make test       # pytest: 103 теста на синтетических данных, реальные данные не нужны
+make test       # pytest на синтетических данных, реальные данные не нужны
 make lint       # ruff check + ruff format --check
 ```
 
