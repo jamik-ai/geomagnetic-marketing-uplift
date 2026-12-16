@@ -49,7 +49,7 @@ LEARNER_LABELS = {
     "R-learner": "R-learner",
     "Random": "Случайный отбор",
 }
-DATASET_TITLES = {"x5": "X5 RetailHero", "lenta": "«Лента»", "megafon": "МегаФон"}
+DATASET_TITLES = {"x5": "X5 RetailHero", "lenta": "«Лента»", "megafon": "МегаФон (синтетика)"}
 
 
 def apply_style() -> None:
@@ -375,7 +375,7 @@ def plot_attention_timeline(
     )
     axes[1].plot(f.index, f.values, color=BLUE, lw=1.8)
     _point(axes[1], f.index, f.values, size=4.5)
-    axes[1].set_ylim(0, 60)
+    axes[1].set_ylim(0, 100)
     axes[1].set_title(
         "Прогноз NOAA: вероятность бури (Kp ≥ 4) на день, выпущенный накануне, %", fontsize=9
     )
