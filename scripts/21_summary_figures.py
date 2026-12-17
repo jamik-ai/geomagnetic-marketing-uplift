@@ -139,7 +139,7 @@ def ablation(path) -> None:
     footnote(
         fig,
         "Наивные оценки Walmart, Kion и банка «значимы» (p < 0,05). После учёта сезонности\n"
-        "Walmart и X5 ≈ 0, Kion незначим после поправки Холма, +2,1 % в банке дают и плацебо-бури.",
+        "Walmart и X5 ≈ 0, банк незначим (p = 0,12), Kion незначим после поправки Холма.",
     )
     P._save(fig, path)
 
@@ -215,7 +215,7 @@ def effects(path) -> None:
         ax.text(
             1.03,
             i + 0.3,
-            f"точность ±{P.ru_number(m)} %",
+            f"чувств. {P.ru_number(m)} %",
             transform=ax.get_yaxis_transform(),
             va="center",
             fontsize=10,
@@ -231,11 +231,11 @@ def effects(path) -> None:
     headline(
         fig,
         "Устойчивого эффекта бурь на потребление не видно",
-        "Банк и Kion на грани (p = 0,045 и 0,036), но проверки устойчивости не проходят",
+        "Банк: p = 0,12; Kion: p = 0,036, с поправкой Холма на четыре исхода — 0,14",
     )
     footnote(
         fig,
-        "Интервалы по перестановкам (Walmart — HAC). «Точность» — минимальный эффект,\n"
+        "Интервалы по перестановкам (Walmart — HAC). «Чувствительность» — минимальный эффект,\n"
         "который тест обнаружил бы с вероятностью 80 % (по симуляции).",
     )
     P._save(fig, path)
@@ -253,6 +253,9 @@ def attention(path) -> None:
     k, f, v = ctx.loc[sl], fc.loc[sl], wiki.loc[sl]
     storm = k.kp_max >= cfg["storm"]["kp_threshold"]
     main, placebo = v.columns[:2]
+    response = read_table("attention_response")
+    response = response[response.article == "Геомагнитная буря"]
+    att, calm = response.iloc[0], response.iloc[-1]
 
     style()
     fig, (a1, a2) = plt.subplots(
@@ -276,7 +279,7 @@ def attention(path) -> None:
         ax.grid(axis="x", visible=False)
     a1.plot(f.index, f.values, color=BLUE, lw=2.4)
     P._point(a1, f.index, f.values, color=BLUE, size=7)
-    a1.set_ylim(0, 50)
+    a1.set_ylim(0, 100)
     a1.set_title(
         "Прогноз NOAA: вероятность бури на завтра, %", loc="left", fontsize=12.5, color=P.INK_2
     )
@@ -313,8 +316,8 @@ def attention(path) -> None:
     )
     footnote(
         fig,
-        "По 1675 дням: +10 п.п. вероятности в прогнозе → +12,7 % просмотров,\n"
-        "в том числе в дни без бури.",
+        f"По {P.ru_number(att.n, 0)} дням: +10 п.п. вероятности в прогнозе → "
+        f"{pct(att.forecast_pct)} просмотров,\nв дни без бури — {pct(calm.forecast_pct)}.",
     )
     P._save(fig, path)
 
@@ -322,7 +325,7 @@ def attention(path) -> None:
 # --------------------------------------------------------------------------- 4. uplift
 
 
-NAMES = {"x5": "X5", "lenta": "«Лента»", "megafon": "МегаФон"}
+NAMES = {"x5": "X5", "lenta": "«Лента»", "megafon": "МегаФон (синтетика)"}
 COLORS = {"x5": P.SERIES[0], "lenta": P.SERIES[1], "megafon": P.SERIES[2]}
 
 
@@ -339,7 +342,7 @@ def uplift(path) -> None:
         if c.empty:
             continue
         color = COLORS[name]
-        ax.fill_between(c.phi, 100 * c.p05, 100 * c.p95, color=color, alpha=0.15, lw=0)
+        ax.fill_between(c.phi, 100 * c.ci_lo, 100 * c.ci_hi, color=color, alpha=0.15, lw=0)
         y = 100 * c.ig_over_ate_median.to_numpy()
         ax.plot(c.phi, y, color=color, lw=2.6)
         y30 = float(np.interp(0.3, c.phi, y))
@@ -377,8 +380,8 @@ def uplift(path) -> None:
     )
     footnote(
         fig,
-        "Модель выбрана на одной половине клиентов, кривая — на другой; линия — медиана, полоса —\n"
-        "90 % из 100 случайных делений. Больше 100 % — на части клиентов рассылка вредит.",
+        "Модель выбрана на одной половине клиентов, кривая — на другой; линия — медиана\n"
+        "100 делений, полоса — 95 % интервал (бутстреп по клиентам). МегаФон — синтетика.",
     )
     P._save(fig, path)
 
@@ -436,7 +439,7 @@ def cost(path) -> None:
         g = c[c.dataset == name]
         color = COLORS[name]
         ax.fill_between(
-            g.c_over_ate, 100 * g.gain_p05, 100 * g.gain_p95, color=color, alpha=0.15, lw=0
+            g.c_over_ate, 100 * g.gain_ci_lo, 100 * g.gain_ci_hi, color=color, alpha=0.15, lw=0
         )
         ax.plot(g.c_over_ate, 100 * g.gain_median, color=color, lw=2.6)
         handles.append(P.Line2D([], [], color=color, lw=2.6, label=title))
@@ -463,8 +466,8 @@ def cost(path) -> None:
     )
     footnote(
         fig,
-        "Модель и охват выбраны на одной половине клиентов, прибыль — на другой; линия — медиана,\n"
-        "полоса — 90 % из 100 делений. Маржа и стоимость контакта в данных не наблюдаются.",
+        "Модель и охват выбраны на одной половине клиентов, прибыль — на другой; полоса — 95 %\n"
+        "интервал (бутстреп по клиентам). МегаФон — синтетика. Маржа и цена контакта не измерены.",
     )
     P._save(fig, path)
 
