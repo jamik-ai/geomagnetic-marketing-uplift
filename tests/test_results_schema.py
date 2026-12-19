@@ -49,9 +49,9 @@ SCHEMA = {
     "h4_x5_cate_importance": ["feature", "importance"],
     "kion_density": ["dist", "mean", "sd", "p025", "p975", "skew", "p"],
     "kion_sensitivity": ["spec", "beta_pct", "p_perm", "storm_days"],
-    "uplift_heldout_curves": ["dataset", "phi", "ig_over_ate_median", "p05", "p95"],
+    "uplift_heldout_curves": ["dataset", "phi", "ig_over_ate_median", "ci_lo", "ci_hi"],
     "uplift_deciles": ["dataset", "model", "decile", "n", "uplift", "se", "ate"],
-    "uplift_cost": ["dataset", "c_over_ate", "gain_median", "gain_p05", "gain_p95"],
+    "uplift_cost": ["dataset", "c_over_ate", "gain_median", "gain_ci_lo", "gain_ci_hi"],
     "uplift_profile": ["dataset", "feature", "top30_mean", "bottom20_mean"],
     "kion_outcomes": ["outcome", "sample", "beta_pct", "p_perm", "p_mc", "p_shift", "p_holm_mc"],
     "ablation_controls": [
@@ -157,7 +157,7 @@ for experiment in ("x5", "lenta", "megafon"):
         "gain_ci_hi",
     ]
     SCHEMA[f"h5_{experiment}_curves"] = ["dataset", "model", "phi", "ig_over_ate"]
-    SCHEMA[f"h5_{experiment}_balance"] = ["feature", "std_diff"]
+    SCHEMA[f"h5_{experiment}_balance"] = ["feature", "std_diff", "z", "used"]
 # gain over repeated selection/evaluation splits
 for experiment in ("x5", "lenta", "megafon"):
     SCHEMA[f"h5_{experiment}_profit_splits"] = [

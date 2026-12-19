@@ -1,2 +1,2 @@
-dataset,n,treated_share,conv_treated,conv_control,ate,ate_se
-lenta,687029,0.750903,0.110126,0.102579,0.007547,0.000853
+dataset,n,treated_share,conv_treated,conv_control,ate,ate_se,assignment_auc_all_features,assignment_auc
+lenta,687029,0.750903,0.110126,0.102579,0.007547,0.000853,0.541277,0.504702

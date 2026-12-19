@@ -1,2 +1,2 @@
-dataset,n,treated_share,conv_treated,conv_control,ate,ate_se
-megafon,600000,0.500613,0.228919,0.1794,0.049519,0.001039
+dataset,n,treated_share,conv_treated,conv_control,ate,ate_se,assignment_auc_all_features,assignment_auc
+megafon,600000,0.500613,0.228919,0.1794,0.049519,0.001039,0.500926,0.500926
