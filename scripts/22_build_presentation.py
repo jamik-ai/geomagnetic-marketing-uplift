@@ -327,12 +327,24 @@ def build(args) -> None:
     table(s, Inches(7.3), TOP + Inches(0.3), Inches(5.5), rows, [0.5, 0.25, 0.25], size=13)
     sp = n["splits_x5"]
     if sp is not None:
-        r = sp.iloc[(sp.c_over_m - 0.02).abs().argmin()]
-        verdict = (
-            f"Прибыль при c/m = {ru(r.c_over_m, 2)}: адресная лучше массовой в "
-            f"{ru(100 * r.share_positive, 0)} % делений"
-        )
-        text(s, Inches(7.3), Inches(5.5), Inches(5.5), Inches(1.4), [(verdict, {"bold": True})], 14)
+
+        def gain_line(c_over_m):
+            r = sp.iloc[(sp.c_over_m - c_over_m).abs().argmin()]
+            return (
+                f"X5, контакт = {ru(100 * r.c_over_ate, 0)} % среднего эффекта: выигрыш "
+                f"{ru(r.gain_median, 4, True)} m [{ru(r.gain_ci_lo, 4)}; {ru(r.gain_ci_hi, 4)}]"
+            )
+
+        text(
+            s, Inches(7.3), Inches(5.0), Inches(5.6), Inches(1.9),
+            [
+                (gain_line(0.02), {"bullet": True}),
+                (gain_line(0.03), {"bullet": True}),
+                ("«Лента»: ни одна модель не лучше случайного отбора", {"bullet": True}),
+                ("H3 подтверждается частично: окупается только при дорогом контакте", {"bold": True}),
+            ],
+            13,
+        )  # fmt: skip
 
     # 8. conclusions
     s = content_slide(prs, "Выводы исследования")
@@ -344,11 +356,12 @@ def build(args) -> None:
              f"потребление не обнаружен (Walmart: от {ru(n['m5_ci'][0], 1, True)} до "
              f"{ru(n['m5_ci'][1], 1, True)} %, банк: +0,9 %, p = 0,12).", {"bullet": True}),
             ("Информационный шок (прогноз) доходит до внимания, но не до кошелька.", {"bullet": True}),
-            ("Ценность даёт выбор адресата коммуникации (uplift), а не момента по космической погоде.",
+            ("Адресная рассылка (uplift) окупается на X5 только при дорогом контакте; на «Ленте» выигрыша нет, "
+             "прежний оказался утечкой признаков.",
              {"bullet": True, "after": 12}),
             ("Гипотезы", {"bold": True, "size": 18, "color": ACCENT}),
-            ("H1 не подтверждена · H2 подтверждена частично · H3 подтверждена (зависит от стоимости "
-             "рассылки)", {"bullet": True, "after": 12}),
+            ("H1 не подтверждена · H2 подтверждена частично · H3 подтверждена частично (X5 при "
+             "дорогом контакте; «Лента» — нет)", {"bullet": True, "after": 12}),
             ("Ограничения", {"bold": True, "size": 18, "color": ACCENT}),
             ("Короткие окна X5/Kion (MDE ≈ 11–12 %); банк — один банк, 10 000 клиентов; маржа и "
              "стоимость рассылки не наблюдаются.", {"bullet": True}),

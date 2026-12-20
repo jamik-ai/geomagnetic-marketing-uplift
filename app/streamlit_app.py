@@ -56,7 +56,7 @@ VERDICTS = pd.DataFrame(
         (
             "H5",
             "Uplift-таргетинг эффективнее массовой рассылки",
-            "Подтверждена на трёх рандомизированных экспериментах (адресное «подталкивание»)",
+            "Частично: на X5 окупается только при дорогом контакте; на «Ленте» не подтверждена; МегаФон — синтетика",
         ),
     ],
     columns=["Гипотеза", "Формулировка", "Итог"],
@@ -104,7 +104,7 @@ def overview() -> None:
     )
     bank, series = table("bank_h1_h2"), table("h1_series")
     perm = table("h1_perm_beta0").set_index("source")
-    profit = table("h5_x5_profit")
+    profit = table("h5_x5_profit_splits")
     all_ops = bank[(bank.outcome == "ln_tx[all]") & (bank.lags == 0)].iloc[0]
     x5 = series[
         (series.source == "X5")
@@ -118,7 +118,7 @@ def overview() -> None:
         & (series.spec == "(2) +weather")
         & (series.lags == 0)
     ].iloc[0]
-    best = profit.sort_values("gain").iloc[-1]
+    best = profit.sort_values("c_over_ate").iloc[-1]
     cols = st.columns(4)
     cols[0].metric(
         "Банк: число операций в дни бурь",
@@ -143,16 +143,17 @@ def overview() -> None:
     )
     cols[3].metric(
         "Uplift на X5: прирост прибыли",
-        f"{best.gain:.4f} m".replace(".", ","),
-        f"при c/τ̄ = {ru_number(best.c_over_ate, 2)} (на клиента)",
+        f"{best.gain_median:.4f} m".replace(".", ","),
+        f"при c/τ̄ = {ru_number(best.c_over_ate, 2)}; 95 % ДИ [{ru_number(best.gain_ci_lo, 4)}; "
+        f"{ru_number(best.gain_ci_hi, 4)}]",
         delta_color="off",
         delta_arrow="off",
     )
     st.markdown(
-        "Эффект бурь на потребление **мал или отсутствует**: оценки в банке и X5 неотличимы от нуля "
-        "или от плацебо, замещения офлайн → онлайн нет. Единственная положительная оценка — время "
-        "просмотра в Kion (значимость на границе после поправки на множественность). **Практический результат** — адресная рассылка по модели uplift "
-        "значимо выигрывает у массовой на трёх рандомизированных экспериментах."
+        "Эффект бурь на потребление **не обнаружен**: оценки в банке, X5 и Walmart неотличимы от нуля, замещения офлайн → онлайн нет. Единственная положительная оценка — время "
+        "просмотра в Kion, и она не проходит поправку на множественность. **Адресная рассылка** по модели uplift на X5 "
+        "выигрывает у массовой, только когда контакт стоит почти столько же, сколько приносит в среднем; на «Ленте» "
+        "выигрыша нет, а набор МегаФона синтетический и служит проверкой методов."
     )
     figure("fig_forest_h1_h2.png")
     st.subheader("Гипотезы и итоги")
@@ -328,7 +329,11 @@ def uplift_page() -> None:
     st.subheader("Качество ранжирования")
     st.dataframe(table(f"h5_{key}_ranking").round(4), hide_index=True, width="stretch")
     st.subheader("Прибыль адресной рассылки против массовой (доли маржи m на клиента)")
-    st.dataframe(table(f"h5_{key}_profit").round(5), hide_index=True, width="stretch")
+    st.dataframe(table(f"h5_{key}_profit_splits").round(5), hide_index=True, width="stretch")
+    st.caption(
+        "gain_ci_lo, gain_ci_hi — 95 % интервал бутстрепа по клиентам; gain_p05, gain_p95 — разброс по "
+        "делениям одних и тех же клиентов, для вывода не годится."
+    )
 
 
 def power_page() -> None:
