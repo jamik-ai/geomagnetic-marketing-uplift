@@ -350,10 +350,10 @@ def uplift(path) -> None:
         ax.annotate(
             f"{P.ru_number(y30, 0)} %",
             (0.3, y30),
-            xytext=(-10, 6),
+            xytext=(10, -8) if name == "lenta" else (-10, 6),
             textcoords="offset points",
-            ha="right",
-            va="bottom",
+            ha="left" if name == "lenta" else "right",
+            va="top" if name == "lenta" else "bottom",
             fontsize=12.5,
             weight="bold",
             bbox={"boxstyle": "round,pad=0.15", "fc": P.SURFACE, "ec": "none", "alpha": 0.9},
@@ -370,13 +370,15 @@ def uplift(path) -> None:
     ax.set_ylabel("% эффекта массовой рассылки")
     ax.xaxis.set_major_formatter(P.mpl.ticker.FuncFormatter(lambda x, _: f"{x * 100:.0f} %"))
     ax.grid(axis="x", visible=False)
-    lo = min(np.interp(0.3, g.phi, g.ig_over_ate_median) for _, g in held.groupby("dataset"))
-    hi = max(np.interp(0.3, g.phi, g.ig_over_ate_median) for _, g in held.groupby("dataset"))
+    at30 = {
+        name: P.ru_number(100 * np.interp(0.3, g.phi, g.ig_over_ate_median), 0)
+        for name, g in held.groupby("dataset")
+    }
     headline(
         fig,
-        "Uplift-модель находит тех, на кого рассылка действует",
-        f"Рассылка 30 % лучших клиентов даёт {P.ru_number(100 * lo, 0)}–"
-        f"{P.ru_number(100 * hi, 0)} % эффекта рассылки всем",
+        "X5: модель находит отзывчивых, «Лента»: нет",
+        f"30 % лучших дают {at30['x5']} % эффекта в X5 и {at30['lenta']} % в «Ленте» "
+        "(случайно — 30 %)",
     )
     footnote(
         fig,
@@ -417,7 +419,7 @@ def deciles(path) -> None:
         fig.supxlabel("дециль прогноза (1 — самые отзывчивые по модели)", y=0.1, fontsize=12)
     headline(
         fig,
-        "Рассылка помогает одним клиентам и вредит другим",
+        "На реальных данных групп, которым рассылка вредит, не видно",
         "Фактический прирост конверсии по децилям прогноза модели (на отложенной половине)",
     )
     footnote(
@@ -447,7 +449,7 @@ def cost(path) -> None:
     ax.axvline(1, color=P.AXIS, lw=1)
     ax.text(
         1.03,
-        55,
+        70,
         "дороже среднего\nэффекта: массовая\nв убыток",
         color=P.INK_2,
         fontsize=10.5,
@@ -456,12 +458,14 @@ def cost(path) -> None:
     ax.set_xlim(0, 1.5)
     ax.set_xlabel("стоимость контакта / средний эффект рассылки")
     ax.set_ylabel("выигрыш, % эффекта массовой рассылки")
-    ax.legend(handles=handles, loc="upper left", frameon=False, fontsize=12)
+    ax.legend(
+        handles=handles, loc="upper left", bbox_to_anchor=(0, 0.66), frameon=False, fontsize=12
+    )
     ax.grid(axis="x", visible=False)
     P.ru_ticks(ax, "x")
     headline(
         fig,
-        "Чем дороже контакт, тем выгоднее адресная рассылка",
+        "X5: адресность окупается при дорогом контакте",
         "Прирост прибыли от рассылки по модели против лучшего из «всем» и «никому»",
     )
     footnote(
