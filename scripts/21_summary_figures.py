@@ -476,6 +476,129 @@ def cost(path) -> None:
     P._save(fig, path)
 
 
+def protocol(path) -> None:
+    """How often each protocol reports a gain: no gain, no gain with a leak, a real gain."""
+    d = read_table("protocol_simulation").query("n == 20000")
+    methods = {
+        "same_data": "Выбор и оценка на\nодних данных",
+        "repeated_splits": "Повторные\nделения",
+        "median_interval": "Медианный интервал\n(Generic ML)",
+        "separate_bootstrap": "Раздельный\nбутстреп",
+    }
+    panels = [
+        ("placebo", 0.0, "Выгоды нет"),
+        ("leak", 0.1, "Выгоды нет, есть утечка"),
+        ("effect", 0.06, "Выгода есть"),
+    ]
+    style()
+    fig, axes = plt.subplots(1, 3, figsize=(11, 4.4 if BARE else 5.6), sharey=True)
+    fig.subplots_adjust(
+        left=0.19, right=0.98, top=0.84 if BARE else 0.7, bottom=0.2 if BARE else 0.24, wspace=0.1
+    )
+    ys = np.arange(len(methods))[::-1]
+    for ax, (scenario, strength, title) in zip(axes, panels, strict=True):
+        g = d[(d.scenario == scenario) & (d.strength == strength)].set_index(["audit", "inference"])
+        for y, method in zip(ys, methods, strict=True):
+            audited = 100 * g.loc[(True, method), "claim_rate"]
+            raw = 100 * g.loc[(False, method), "claim_rate"]
+            if scenario == "leak":
+                ax.plot([audited, raw], [y, y], color=P.AXIS, lw=2, zorder=2)
+                P._point(ax, raw, y, color=P.ORANGE, size=11)
+                ax.annotate(f"{P.ru_number(raw, 0)} %", (raw, y), xytext=(9, 0),
+                            textcoords="offset points", va="center", fontsize=12)  # fmt: skip
+            P._point(ax, audited, y, color=BLUE, size=11)
+            above = scenario == "leak"
+            ax.annotate(f"{P.ru_number(audited, 0)} %", (audited, y),
+                        xytext=(0, 9) if above else (9, 0), textcoords="offset points",
+                        ha="center" if above else "left", va="bottom" if above else "center",
+                        fontsize=12)  # fmt: skip
+        ax.set_title(title, loc="left")
+        ax.set_xlim(-6, 108)
+        ax.set_ylim(-0.6, len(methods) - 0.4)
+        ax.set_xticks([0, 50, 100], ["0 %", "50 %", "100 %"])
+        ax.grid(axis="y", visible=False)
+    axes[0].set_yticks(ys, methods.values())
+    axes[0].tick_params(axis="y", labelsize=12)
+    fig.supxlabel(
+        "как часто протокол объявляет, что адресная рассылка выгодна",
+        x=0.585, y=0.03 if BARE else 0.1, fontsize=12,
+    )  # fmt: skip
+    dots = [("с проверкой", BLUE), ("без проверки", P.ORANGE)]
+    axes[1].legend(
+        handles=[P.Line2D([], [], marker="o", ls="", ms=9, color=c, label=k) for k, c in dots],
+        loc="lower right", bbox_to_anchor=(1.02, 0.03), fontsize=11, handletextpad=0.2,
+    )  # fmt: skip
+    headline(
+        fig,
+        "Проверка признаков убирает ложную выгоду от утечки",
+        "Симуляция на клиентах X5: первые две панели — ложные находки, третья — верные",
+    )
+    reps = int(d.replications.min())
+    footnote(
+        fig,
+        f"{reps} повторов по 20 000 клиентов. Утечка: у 10 % купивших в группе рассылки признак "
+        "обновлён после неё. Выгода: средний эффект 6 п.п.",
+    )
+    P._save(fig, path)
+
+
+def simple_rules(path) -> None:
+    """Uplift model against the targeting rules that need no uplift model."""
+    d = read_table("h5_simple_rules")
+    rules = {
+        "uplift_model": "Uplift-модель",
+        "rare_buyers": "Редкие покупатели",
+        "unlikely_buyers": "Маловероятные\nпокупатели",
+        "likely_buyers": "Вероятные\nпокупатели",
+    }
+    style()
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 4.4) if BARE else (10, 5.6), sharey=True)
+    fig.subplots_adjust(
+        left=0.24 if BARE else 0.19,
+        right=0.98,
+        top=0.88 if BARE else 0.74,
+        bottom=0.2 if BARE else 0.24,
+        wspace=0.08,
+    )
+    ys = np.arange(len(rules))[::-1]
+    for ax, name in zip(axes, ("x5", "lenta"), strict=True):
+        g = d[d.dataset == name].set_index("rule")
+        ax.axvline(30, color=GRAY, lw=1.6, ls=(0, (4, 3)), zorder=1)
+        for y, rule in zip(ys, rules, strict=True):
+            if rule not in g.index:
+                ax.text(31.5, y, "не считалось", color=P.MUTED, fontsize=11, va="center")
+                continue
+            r = 100 * g.loc[rule, ["share_of_effect_at_30", "ci_lo", "ci_hi"]].astype(float)
+            color = BLUE if rule == "uplift_model" else GRAY
+            ax.plot([r.ci_lo, r.ci_hi], [y, y], color=color, lw=2.6, zorder=2)
+            P._point(ax, r.share_of_effect_at_30, y, color=color, size=11)
+            ax.annotate(f"{P.ru_number(r.share_of_effect_at_30, 0)} %",
+                        (r.share_of_effect_at_30, y), xytext=(0, 9), textcoords="offset points",
+                        ha="center", fontsize=12)  # fmt: skip
+        ax.set_title(P.DATASET_TITLES[name], loc="left")
+        ax.set_xlim(0, 75)
+        ax.set_ylim(-0.6, len(rules) - 0.4)
+        ax.set_xticks([0, 30, 60], ["0 %", "30 %", "60 %"])
+        ax.grid(axis="y", visible=False)
+    axes[0].set_yticks(ys, rules.values())
+    axes[0].tick_params(axis="y", labelsize=12)
+    fig.supxlabel(
+        "доля эффекта массовой рассылки, если писать 30 % клиентов",
+        x=0.585, y=0.03 if BARE else 0.1, fontsize=12,
+    )  # fmt: skip
+    headline(
+        fig,
+        "X5: писать вероятным покупателям хуже, чем наугад",
+        "Uplift-модель против простых правил отбора; пунктир — случайный выбор",
+    )
+    footnote(
+        fig,
+        "Модель выбрана на одной половине клиентов, эффект измерен на другой; линия — "
+        "95 % интервал (бутстреп по клиентам).",
+    )
+    P._save(fig, path)
+
+
 def main() -> None:
     out = get_paths().figures
     ablation(out / "summary_ablation.png")
@@ -485,11 +608,15 @@ def main() -> None:
         uplift(out / "summary_uplift.png")
         deciles(out / "summary_deciles.png")
         cost(out / "summary_cost.png")
+        protocol(out / "summary_protocol.png")
+        simple_rules(out / "summary_rules.png")
         global BARE
         BARE = True
         uplift(out / "paper_uplift.png")
         deciles(out / "paper_deciles.png")
         cost(out / "paper_cost.png")
+        protocol(out / "paper_protocol.png")
+        simple_rules(out / "paper_rules.png")
         BARE = False
     print("summary figures ->", out)
 
