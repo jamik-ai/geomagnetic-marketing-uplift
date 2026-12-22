@@ -12,7 +12,7 @@
 ![Данные](https://img.shields.io/badge/данные-не%20включены-lightgrey)
 ![Статус](https://img.shields.io/badge/статус-готовая%20работа-2a78d6)
 
-[**Препринт (2 колонки)**](reports/preprint_2col.pdf) · [Отчёт о НИР (PDF)](reports/article.pdf) · [компактная версия](reports/article_2col.pdf) · [Презентация](reports/presentation/presentation.pdf) · [Результаты](reports/results) · [Данные](data/README.md) ·
+[**Препринт**](reports/preprint.pdf) · [Отчёт о НИР (PDF)](reports/article.pdf) · [компактная версия](reports/article_2col.pdf) · [Презентация](reports/presentation/presentation.pdf) · [Результаты](reports/results) · [Данные](data/README.md) ·
 [Методология](docs/methodology.md) · [Воспроизводимость](docs/reproducibility.md) · [English summary](#english-summary)
 
 </div>
@@ -25,13 +25,15 @@
 прогнозов NOAA, просмотрах Википедии и источниках реального потребления (банковские транзакции, чеки X5, просмотры МТС Kion, продажи Walmart M5).
 Вывод строится на отложенных выборках, рандомизационных тестах и симуляции мощности.
 
-**Препринт** «Персонализация маркетинговых рассылок по индивидуальному эффекту воздействия:
-рандомизированные эксперименты и геомагнитная активность как контекстный фактор» —
-[`reports/preprint_2col.pdf`](reports/preprint_2col.pdf) (4 стр., две колонки; одноколоночная версия —
-[`preprint.pdf`](reports/preprint.pdf)). Полный отчёт о НИР — [`reports/article.pdf`](reports/article.pdf).
+**Препринт** «Когда адресная рассылка действительно выгодна: проверка признаков на связь с назначением группы и
+геомагнитная активность как внешний фактор» — [`reports/preprint.pdf`](reports/preprint.pdf). Полный отчёт о НИР — [`reports/article.pdf`](reports/article.pdf).
 
 ## Главное
 
+- **Без проверки признаков выгоде адресной рассылки верить нельзя.** Если признак обновлён после рассылки, модель угадывает
+  группу эксперимента, и ложная выгода держится на отложенных клиентах. На клиентах X5 с заведомо нулевой выгодой
+  обычные протоколы находят её в 53–58 % случаев, Generic ML — в 22 %;
+  после проверки признаков — в 6,6–7,8 % и 0 %.
 - **Адресная рассылка окупается не всегда.** На X5 модель находит более отзывчивых клиентов: 30 % отобранных дают 53 %
   эффекта рассылки всем (95 % интервал 42–65 %, случайный отбор — 30 %). Но прибыль растёт, только когда контакт стоит не меньше
   ≈ 80 % среднего эффекта. При дешёвом контакте выгоднее писать всем.
@@ -53,6 +55,28 @@
 | **H2** | Публичный прогноз геомагнитной бури повышает внимание к ней независимо от самой бури | ✅ +11,9 % просмотров за 10 п.п. вероятности, в том числе в спокойные дни (гипотеза разведочная) |
 
 В отчёте о НИР это гипотезы H5 и H3a; остальные проверки отчёта собраны ниже в свёрнутом блоке.
+
+### Протокол: ложные и верные находки
+
+| Способ вывода | Выгоды и утечки нет | Утечка, без проверки признаков | Утечка, с проверкой | Выгода есть |
+|---|---|---|---|---|
+| Выбор и оценка на одних данных | 8,2 % | 58 % | 7,8 % | 89 % |
+| Повторные деления | 8,0 % | 53 % | 6,6 % | 88 % |
+| Медианный интервал (Generic ML) | 0,6 % | 22 % | 0 % | 53 % |
+| Раздельный бутстреп | 0 % | 9,8 % | 0 % | 43 % |
+
+Доля повторов, где объявлена выгода (500 повторов по 20 тыс. клиентов X5); во всех столбцах, кроме последнего, находка ложная.
+Утечка: признак обновлён у 10 % купивших в группе рассылки. Выгода: средний эффект 6 п.п. Полная таблица —
+[`protocol_simulation.csv`](reports/results/protocol_simulation.csv), код — `src/geomag/protocol.py`.
+
+<p align="center">
+  <img src="reports/figures/summary_protocol.png" width="49%" alt="Ложные и верные находки протоколов">
+  <img src="reports/figures/summary_rules.png" width="49%" alt="Uplift-модель против простых правил">
+</p>
+
+Простые правила на X5 при охвате 30 %: uplift-модель даёт 53 % эффекта массовой рассылки, редкие покупатели (без модели) — 40 %,
+самые вероятные покупатели — 14 %, случайный выбор — 30 %. Преимущество модели над правилом «редкие покупатели» статистически
+не доказано.
 
 ### Uplift-таргетинг
 
@@ -175,8 +199,8 @@ python scripts/15_h5_replication.py lenta    # собрать таблицы и�
 ```
 
 **Отчёт, препринт и презентация.** `bash scripts/build_article.sh` собирает отчёт `reports/article.{pdf,docx}`,
-`bash scripts/build_article.sh preprint` — препринт `reports/preprint{,_2col}.pdf` и `preprint.docx`
-(`make article` собирает оба); заодно создаются `*_latex.zip` — LaTeX-исходники для Overleaf (компилятор XeLaTeX).
+`bash scripts/build_article.sh preprint` — препринт `reports/preprint.{pdf,docx}` в журнальном шаблоне elsarticle
+(нужен [tectonic](https://tectonic-typesetting.github.io/); `make article` собирает оба); заодно создаются `*_latex.zip` — LaTeX-исходники для Overleaf (компилятор XeLaTeX).
 Рисунки препринта `figures/paper_*.png` строит `scripts/21_summary_figures.py`.
 `python scripts/22_build_presentation.py --student "…" --group "…" --supervisor "…"` собирает слайды защиты
 по шаблону ИТМО (`reports/presentation/`); итоговые графики для слайдов — `scripts/21_summary_figures.py`.
@@ -231,15 +255,15 @@ flowchart LR
 ├── src/geomag/               # библиотека
 │   ├── context.py forecast.py prepare.py datasets.py    # данные: Kp, прогнозы NOAA, ряды, загрузчики
 │   ├── inference.py power.py                             # HAC, перестановки, событийное исследование, мощность
-│   ├── uplift.py segments.py                             # uplift-метрики, сегментация
+│   ├── uplift.py protocol.py segments.py                 # uplift-метрики, протокол с проверкой признаков, сегментация
 │   └── plotting.py download.py sources.py io.py ...      # рисунки, загрузка, реестр источников
-├── scripts/                  # шаги пайплайна 00–24, compare_results.py, build_article.sh
+├── scripts/                  # шаги пайплайна 00–27, compare_results.py, build_article.sh
 ├── app/streamlit_app.py      # обозреватель результатов
 ├── tests/                    # pytest на синтетических данных (данные не нужны)
 ├── data/README.md            # описание данных (самих данных нет)
 ├── docs/                     # методология, воспроизводимость
 ├── reports/
-│   ├── preprint_2col.pdf     # препринт статьи (+ preprint.pdf, preprint.docx, preprint.md)
+│   ├── preprint.pdf          # препринт статьи (+ preprint.docx, preprint.md)
 │   ├── article.pdf           # отчёт о НИР (+ article_2col.pdf — компактная версия, article.docx, article.md)
 │   ├── presentation/         # слайды защиты (шаблон ИТМО) и их PDF
 │   ├── results/              # таблицы результатов (CSV) — эталон для make reproduce
@@ -293,6 +317,10 @@ treatment assignment. MegaFon data are synthetic and serve only as a check of th
 (2) Storm forecasts raise public attention: +11.9 % Wikipedia views per 10 pp of forecast probability, also on quiet days
 (an exploratory hypothesis).
 
+**Audited protocol.** If a feature is updated after the mailing, the model learns the experiment group, and the false gain
+survives held-out evaluation. With a true gain of zero and a moderate leak, common protocols report a gain in 53–58 % of
+500 simulated experiments and Generic ML in 22 %; after dropping features that differ between the arms, 7–8 % and 0 %.
+
 **Not confirmed** (details in the full report). Storms do not change consumption volume or channel once the calendar
 is controlled for (Walmart: +0.5 %, 95 % CI [−0.6; 1.5]; bank: +0.9 %, 95 % CI [−0.3; 2.1]); the Kion
 +6.9 % rests on one service-side spike; no heterogeneity across customers. Hence the timing of a mailing should not be
@@ -300,6 +328,6 @@ chosen by space weather on these data.
 
 **Reproduce.** `pip install -e ".[dev]" && make test` (no data needed); `make data prepare analyze figures` for the
 full pipeline (bank transactions are private). The repository contains **no datasets**; see
-[`data/README.md`](data/README.md). Preprint (two columns): [`reports/preprint_2col.pdf`](reports/preprint_2col.pdf); full report: [`reports/article.pdf`](reports/article.pdf), compact version [`reports/article_2col.pdf`](reports/article_2col.pdf), slides [`reports/presentation/presentation.pdf`](reports/presentation/presentation.pdf) (in Russian).
+[`data/README.md`](data/README.md). Preprint: [`reports/preprint.pdf`](reports/preprint.pdf); full report: [`reports/article.pdf`](reports/article.pdf), compact version [`reports/article_2col.pdf`](reports/article_2col.pdf), slides [`reports/presentation/presentation.pdf`](reports/presentation/presentation.pdf) (in Russian).
 
 </details>
