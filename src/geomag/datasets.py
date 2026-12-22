@@ -124,10 +124,14 @@ def m5_daily_units() -> pd.DataFrame:
 # --------------------------------------------------------------------------- uplift
 
 
-def x5_uplift_data(path_dir: Path | None = None) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+def x5_uplift_data(
+    path_dir: Path | None = None, late_redemptions: bool = False
+) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     """Признаки, воздействие и исход эксперимента X5 RetailHero (200 039 клиентов).
 
     Признаки строятся по истории чеков (``data/interim/x5_receipts.parquet``) и карточке клиента.
+    ``late_redemptions`` keeps first redemptions dated after the mailing; it exists only to show
+    what such a leak does (scripts/27_protocol_real.py).
     """
     paths = get_paths()
     raw = path_dir or paths.raw / "x5"
@@ -162,7 +166,9 @@ def x5_uplift_data(path_dir: Path | None = None) -> tuple[pd.DataFrame, np.ndarr
     d["tenure"] = (end - d.first_issue_date).dt.days
     # clients.csv records first redemptions up to Nov 2019, i.e. after the mailing, and the mailing
     # itself changes them: only redemptions seen by the end of the purchase history are features
-    redeemed = d.first_redeem_date.where(d.first_redeem_date < end + pd.Timedelta(days=1))
+    redeemed = d.first_redeem_date
+    if not late_redemptions:
+        redeemed = redeemed.where(redeemed < end + pd.Timedelta(days=1))
     d["redeem_lag"] = (redeemed - d.first_issue_date).dt.days
     d["never_redeemed"] = redeemed.isna().astype(int)
     features = [
