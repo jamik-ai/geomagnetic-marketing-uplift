@@ -3,7 +3,7 @@
 Real X5 customers of the control group (features and purchases, nobody was mailed) get a random
 placebo mailing, so the true gain of targeting is zero by construction. Scenarios:
 
-* ``null``: placebo mailing only;
+* ``placebo``: random mailing only;
 * ``leak``: one extra feature, a flag "responded to campaigns", which is updated after the mailing
   for a share ``strength`` of the mailed buyers. The effect is still zero;
 * ``effect``: no leak, but the mailing works better for infrequent buyers, with the average
@@ -51,14 +51,14 @@ PARAMS = {
     "n_jobs": 1,
 }
 SCENARIOS = [  # scenario, strength, customers
-    ("null", 0.0, SMALL),
+    ("placebo", 0.0, SMALL),
     ("leak", 0.02, SMALL),
     ("leak", 0.05, SMALL),
     ("leak", 0.1, SMALL),
     ("leak", 0.2, SMALL),
     ("effect", 0.03, SMALL),
     ("effect", 0.06, SMALL),
-    ("null", 0.0, LARGE),
+    ("placebo", 0.0, LARGE),
     ("leak", 0.05, LARGE),
     ("effect", 0.03, LARGE),
 ]

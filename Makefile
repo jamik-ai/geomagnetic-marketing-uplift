@@ -35,6 +35,9 @@ analyze:  ## Оценки H1–H5 -> reports/results (банковские ша�
 	$(PY) scripts/18_m5_replication.py
 	$(PY) scripts/23_kion_density.py
 	$(PY) scripts/24_uplift_targeting.py
+	$(PY) scripts/25_simple_rules.py
+	$(PY) scripts/26_protocol_simulation.py
+	$(PY) scripts/27_protocol_real.py
 ifneq ($(BANK),)
 	$(PY) scripts/08_bank_panel.py
 	$(PY) scripts/10_h4_segments_bank.py
@@ -64,7 +67,7 @@ format:  ## Автоформатирование
 	ruff check --fix .
 	ruff format .
 
-article:  ## Собрать PDF/DOCX статьи (нужны pandoc и Chrome)
+article:  ## Собрать PDF/DOCX статьи (нужны pandoc, Chrome и tectonic)
 	./scripts/build_article.sh
 	./scripts/build_article.sh preprint
 

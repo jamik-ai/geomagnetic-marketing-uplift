@@ -39,7 +39,10 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 19 | `19_h4_causal_forest_x5.py` | чеки X5 | `h4_x5_cate_*.csv` | ≈ 10 мин |
 | 20 | `20_ablation_controls.py` | ряды X5, Kion, M5, банк | `ablation_controls.csv` | ≈ 2 мин |
 | 23 | `23_kion_density.py` | ряд Kion | `kion_density.csv`, `kion_sensitivity.csv`, `kion_outcomes.csv`, `summary_kion.png` | ≈ 3 мин |
-| 24 | `24_uplift_targeting.py` | кэш out-of-fold прогнозов из шагов 14–15 | `uplift_heldout_curves.csv`, `uplift_deciles.csv`, `uplift_cost.csv`, `uplift_profile.csv` | ≈ 2 мин |
+| 24 | `24_uplift_targeting.py` | кэш out-of-fold прогнозов из шагов 14–15 | `uplift_heldout_curves.csv`, `uplift_deciles.csv`, `uplift_cost.csv`, `uplift_profile.csv` | ≈ 10 мин |
+| 25 | `25_simple_rules.py` | кэш прогнозов из шагов 14–15 | `h5_simple_rules.csv` (модель против простых правил) | ≈ 5 мин |
+| 26 | `26_protocol_simulation.py` | контрольная группа X5 | `protocol_simulation.csv` (ложные и верные находки протоколов) | ≈ 2,5 ч |
+| 27 | `27_protocol_real.py` | X5, «Лента» | `protocol_real.csv` (протокол и его части на реальных данных) | ≈ 1,5 ч |
 | 17 | `17_make_figures.py` | результаты | `reports/figures/*.png` | секунды |
 | 21 | `21_summary_figures.py` | таблицы результатов | `figures/summary_*.png` (итоговые графики для слайдов) | секунды |
 | 22 | `22_build_presentation.py` | шаблон ИТМО, результаты, рисунки | `presentation/presentation.pptx` (+ PDF) | секунды |

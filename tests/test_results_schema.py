@@ -53,6 +53,9 @@ SCHEMA = {
     "uplift_deciles": ["dataset", "model", "decile", "n", "uplift", "se", "ate"],
     "uplift_cost": ["dataset", "c_over_ate", "gain_median", "gain_ci_lo", "gain_ci_hi"],
     "uplift_profile": ["dataset", "feature", "top30_mean", "bottom20_mean"],
+    "h5_simple_rules": ["dataset", "rule", "share_of_effect_at_30", "ci_lo", "ci_hi", "diff_ci_lo"],
+    "protocol_simulation": ["scenario", "strength", "n", "audit", "inference", "claim_rate"],
+    "protocol_real": ["dataset", "features", "inference", "gain", "lo", "hi", "claimed"],
     "kion_outcomes": ["outcome", "sample", "beta_pct", "p_perm", "p_mc", "p_shift", "p_holm_mc"],
     "ablation_controls": [
         "dataset",
