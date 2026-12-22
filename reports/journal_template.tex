@@ -1,0 +1,38 @@
+% Journal-style preprint (Elsevier elsarticle, two columns). Compiler: XeLaTeX or tectonic.
+\documentclass[final,5p,twocolumn,nopreprintline]{elsarticle}
+\usepackage{amsmath}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{STIXTwoText-Regular.otf}[BoldFont=STIXTwoText-Bold.otf,
+  ItalicFont=STIXTwoText-Italic.otf, BoldItalicFont=STIXTwoText-BoldItalic.otf]
+\setmathfont{STIXTwoMath-Regular.otf}
+\usepackage[russian]{babel}
+\usepackage{graphicx,booktabs,array,xurl}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=raggedright,singlelinecheck=false,skip=4pt}
+\usepackage[colorlinks=true,allcolors=blue!50!black]{hyperref}
+\providecommand{\tightlist}{\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}}
+\newcommand{\pandocbounded}[1]{#1}
+\setcounter{secnumdepth}{0}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\journal{}
+\abstracttitle{Аннотация}
+\keywordtitle{Ключевые слова}
+\begin{document}
+\begin{frontmatter}
+\title{$title$}
+\author{$author$}
+\begin{abstract}
+$abstract$
+\end{abstract}
+\begin{keyword}
+$keywords$
+\end{keyword}
+\end{frontmatter}
+
+$body$
+\end{document}

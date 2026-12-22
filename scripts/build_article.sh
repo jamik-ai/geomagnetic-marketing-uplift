@@ -1,16 +1,37 @@
 #!/usr/bin/env bash
 # Сборка статьи из reports/article.md в DOCX, два PDF (одно- и двухколоночный) и LaTeX-исходник
 # для Overleaf (reports/article_latex.zip: article.tex + figures/, компилятор XeLaTeX).
-# Аргумент — имя файла без расширения (по умолчанию article; preprint — короткая журнальная версия).
-# Нужны: pandoc и Chrome/Chromium (путь можно задать переменной CHROME).
+# С аргументом preprint собирает препринт в журнальном шаблоне elsarticle: PDF, DOCX и LaTeX-исходник.
+# Нужны: pandoc и Chrome/Chromium (путь можно задать переменной CHROME); для препринта — pandoc и
+# tectonic (переменная TECTONIC).
 set -euo pipefail
 cd "$(dirname "$0")/../reports"
+
+if [ "${1:-article}" = preprint ]; then
+    command -v pandoc >/dev/null || { echo "не найден pandoc" >&2; exit 1; }
+    TECTONIC="${TECTONIC:-$(command -v tectonic || true)}"
+    [ -n "$TECTONIC" ] || { echo "не найден tectonic: задайте TECTONIC=/путь" >&2; exit 1; }
+    TMP="$(mktemp -d)"
+    trap 'rm -rf "$TMP"' EXIT
+    mkdir "$TMP/figures"
+    grep -o 'figures/[a-z_0-9]*\.png' preprint.md | sort -u | xargs -I{} cp {} "$TMP/figures/"
+    pandoc preprint.md -o preprint.docx --resource-path=.
+    pandoc preprint.md -t latex --template journal_template.tex --lua-filter journal.lua \
+        -o "$TMP/preprint.tex"
+    (cd "$TMP" && "$TECTONIC" --chatter minimal preprint.tex)
+    mv "$TMP/preprint.pdf" preprint.pdf
+    rm -f preprint_latex.zip
+    python3 -c 'import shutil, sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2])' \
+        "$PWD/preprint_latex" "$TMP"
+    echo "готово: reports/preprint.pdf, preprint.docx, preprint_latex.zip"
+    exit 0
+fi
 
 CHROME="${CHROME:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)}"
 [ -n "$CHROME" ] || { echo "не найден Chrome/Chromium: задайте CHROME=/путь/к/chrome" >&2; exit 1; }
 command -v pandoc >/dev/null || { echo "не найден pandoc" >&2; exit 1; }
 
-NAME="${1:-article}"
+NAME=article
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
