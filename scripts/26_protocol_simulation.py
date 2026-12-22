@@ -9,29 +9,36 @@ placebo mailing, so the true gain of targeting is zero by construction. Scenario
 * ``effect``: no leak, but the mailing works better for infrequent buyers, with the average
   effect ``strength``. Shows how often each protocol finds a real gain.
 
-Every replicate draws ``N`` customers and applies the four ways of inference of
+Every replicate draws ``n`` customers and applies the four ways of inference of
 ``geomag.protocol`` with and without the assignment audit, i.e. an ablation of the protocol.
 
-Usage: python scripts/26_protocol_simulation.py [--reps 200] [--jobs 2]
+Replicates are saved to data/interim/protocol_simulation/<hash of the code>/, so an interrupted run
+resumes and a change of the method starts from scratch.
+
+Usage: python scripts/26_protocol_simulation.py [--reps 500] [--jobs 2]
 Result: reports/results/protocol_simulation.csv
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from geomag import protocol
 from geomag.datasets import x5_uplift_data
 from geomag.io import save_table
 from geomag.paths import get_paths
 from geomag.protocol import audit_features, claims
 from geomag.uplift import class_transform_target
 
-N, FOLDS, BASE_FLAG = 20_000, 3, 0.3
+FOLDS, BASE_FLAG = 3, 0.3
+SMALL, LARGE = 20_000, 60_000
+CHUNK = 50
 PARAMS = {
     "n_estimators": 60,
     "learning_rate": 0.06,
@@ -43,14 +50,17 @@ PARAMS = {
     "verbose": -1,
     "n_jobs": 1,
 }
-SCENARIOS = [
-    ("null", 0.0),
-    ("leak", 0.02),
-    ("leak", 0.05),
-    ("leak", 0.1),
-    ("leak", 0.2),
-    ("effect", 0.03),
-    ("effect", 0.06),
+SCENARIOS = [  # scenario, strength, customers
+    ("null", 0.0, SMALL),
+    ("leak", 0.02, SMALL),
+    ("leak", 0.05, SMALL),
+    ("leak", 0.1, SMALL),
+    ("leak", 0.2, SMALL),
+    ("effect", 0.03, SMALL),
+    ("effect", 0.06, SMALL),
+    ("null", 0.0, LARGE),
+    ("leak", 0.05, LARGE),
+    ("effect", 0.03, LARGE),
 ]
 POOL: tuple[pd.DataFrame, np.ndarray] | None = None
 
@@ -75,24 +85,24 @@ def fast_scores(x: pd.DataFrame, t: np.ndarray, y: np.ndarray, seed: int) -> dic
     return out
 
 
-def replicate(task: tuple[str, float, int]) -> pd.DataFrame:
-    scenario, strength, rep = task
+def replicate(task: tuple[str, float, int, int]) -> pd.DataFrame:
+    scenario, strength, n, rep = task
     x_all, y_all = POOL
-    rng = np.random.default_rng([rep, SCENARIOS.index((scenario, strength))])
-    ix = rng.choice(len(y_all), N, replace=False)
+    rng = np.random.default_rng([rep, SCENARIOS.index((scenario, strength, n))])
+    ix = rng.choice(len(y_all), n, replace=False)
     x, y = x_all.iloc[ix].reset_index(drop=True), y_all[ix].copy()
-    t = rng.integers(0, 2, N)
-    flag = (rng.random(N) < BASE_FLAG).astype(int)
+    t = rng.integers(0, 2, n)
+    flag = (rng.random(n) < BASE_FLAG).astype(int)
     if scenario == "effect":
         # the least frequent 30 % of buyers get twice the average effect, the others the rest
         rare = (x.n_rec.rank(pct=True) <= 0.3).to_numpy()
         tau = np.where(rare, 2 * strength, strength * (1 - 0.6) / 0.7)
-        p_convert = np.zeros(N)
+        p_convert = np.zeros(n)
         for group in (rare, ~rare):
             p_convert[group] = tau[group] / (1 - y[group].mean())
-        y = np.where((t == 1) & (y == 0) & (rng.random(N) < p_convert), 1, y)
+        y = np.where((t == 1) & (y == 0) & (rng.random(n) < p_convert), 1, y)
     if scenario == "leak":
-        flag = np.maximum(flag, t * y * (rng.random(N) < strength))
+        flag = np.maximum(flag, t * y * (rng.random(n) < strength))
     x["campaign_flag"] = flag
     dropped = audit_features(x, t)
     raw = claims(fast_scores(x, t, y, rep), t, y, seed=rep).assign(audit=False)
@@ -104,6 +114,7 @@ def replicate(task: tuple[str, float, int]) -> pd.DataFrame:
     return pd.concat([raw, audited]).assign(
         scenario=scenario,
         strength=strength,
+        n=n,
         rep=rep,
         flagged="campaign_flag" in dropped,
         n_dropped=len(dropped),
@@ -117,7 +128,7 @@ def init(pool_file: str) -> None:
 
 
 def summarise(d: pd.DataFrame) -> pd.DataFrame:
-    keys = ["scenario", "strength", "audit", "inference"]
+    keys = ["scenario", "strength", "n", "audit", "inference"]
     out = d.groupby(keys, sort=False).agg(
         replications=("rep", "size"),
         claim_rate=("claimed", "mean"),
@@ -130,20 +141,27 @@ def summarise(d: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reps", type=int, default=200)
+    parser.add_argument("--reps", type=int, default=500)
     parser.add_argument("--jobs", type=int, default=2)
     args = parser.parse_args()
     x, t, y = x5_uplift_data()
     pool_file: Path = get_paths().interim / "x5_control_pool.parquet"
     x[t == 0].assign(y=y[t == 0]).to_parquet(pool_file)
     del x, t, y
-    tasks = [(s, v, r) for r in range(args.reps) for s, v in SCENARIOS]
+    code = Path(__file__).read_bytes() + Path(protocol.__file__).read_bytes()
+    folder = get_paths().interim / "protocol_simulation" / hashlib.sha256(code).hexdigest()[:10]
+    folder.mkdir(parents=True, exist_ok=True)
+    parts = []
     with ProcessPoolExecutor(args.jobs, initializer=init, initargs=(str(pool_file),)) as pool:
-        parts = []
-        for i, part in enumerate(pool.map(replicate, tasks), start=1):
-            parts.append(part)
-            if i % 70 == 0:
-                print(f"{i}/{len(tasks)}", flush=True)
+        for start in range(0, args.reps, CHUNK):
+            for k, (scenario, strength, n) in enumerate(SCENARIOS):
+                stop = min(start + CHUNK, args.reps)
+                saved = folder / f"scenario{k}_rep{start}-{stop}.parquet"
+                if not saved.exists():
+                    tasks = [(scenario, strength, n, rep) for rep in range(start, stop)]
+                    pd.concat(pool.map(replicate, tasks)).to_parquet(saved)
+                parts.append(pd.read_parquet(saved))
+            print(f"{stop}/{args.reps} replicates of every scenario", flush=True)
     table = summarise(pd.concat(parts))
     save_table(table, "protocol_simulation", decimals=4)
     print(table.to_string())
