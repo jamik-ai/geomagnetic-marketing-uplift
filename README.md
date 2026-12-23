@@ -6,7 +6,7 @@
 
 **Персонализация маркетинговых рассылок и геомагнитная активность как контекстный фактор**
 
-[![CI](https://github.com/jamik-ai/geomagnetic-consumer-behavior/actions/workflows/ci.yml/badge.svg)](https://github.com/jamik-ai/geomagnetic-consumer-behavior/actions/workflows/ci.yml)
+[![CI](https://github.com/jamik-ai/geomagnetic-marketing-uplift/actions/workflows/ci.yml/badge.svg)](https://github.com/jamik-ai/geomagnetic-marketing-uplift/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776ab)
 ![License](https://img.shields.io/badge/license-MIT-2ea44f)
 ![Данные](https://img.shields.io/badge/данные-не%20включены-lightgrey)
@@ -153,7 +153,7 @@
 ## Быстрый старт
 
 ```bash
-git clone https://github.com/jamik-ai/geomagnetic-consumer-behavior && cd geomagnetic-consumer-behavior
+git clone https://github.com/jamik-ai/geomagnetic-marketing-uplift && cd geomagnetic-marketing-uplift
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 

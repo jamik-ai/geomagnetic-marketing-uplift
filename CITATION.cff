@@ -8,7 +8,7 @@ authors:
 version: 0.1.0
 date-released: "2026-10-08"
 license: MIT
-repository-code: "https://github.com/jamik-ai/geomagnetic-consumer-behavior"
+repository-code: "https://github.com/jamik-ai/geomagnetic-marketing-uplift"
 abstract: >-
   Причинный анализ влияния геомагнитных бурь (Kp >= 4) и их прогноза NOAA на потребление
   по банковским транзакциям, X5 RetailHero и MTS Kion; рандомизационный вывод, симуляция мощности

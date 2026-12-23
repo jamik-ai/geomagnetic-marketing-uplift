@@ -44,7 +44,7 @@ app = ["streamlit>=1.50"]
 slides = ["python-pptx>=1.0"]
 
 [project.urls]
-Repository = "https://github.com/jamik-ai/geomagnetic-consumer-behavior"
+Repository = "https://github.com/jamik-ai/geomagnetic-marketing-uplift"
 
 [tool.setuptools.packages.find]
 where = ["src"]
