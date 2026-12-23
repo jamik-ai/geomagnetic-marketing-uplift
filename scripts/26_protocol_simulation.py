@@ -5,7 +5,10 @@ placebo mailing, so the true gain of targeting is zero by construction. Scenario
 
 * ``placebo``: random mailing only;
 * ``leak``: one extra feature, a flag "responded to campaigns", which is updated after the mailing
-  for a share ``strength`` of the mailed buyers. The effect is still zero;
+  for a share ``strength`` of the mailed buyers, so it depends on the arm and on the purchase.
+  The effect is still zero;
+* ``assignment``: the same flag is updated for a share ``strength`` of all mailed customers, so it
+  depends on the arm only. The effect is still zero;
 * ``effect``: no leak, but the mailing works better for infrequent buyers, with the average
   effect ``strength``. Shows how often each protocol finds a real gain.
 
@@ -61,6 +64,8 @@ SCENARIOS = [  # scenario, strength, customers
     ("placebo", 0.0, LARGE),
     ("leak", 0.05, LARGE),
     ("effect", 0.03, LARGE),
+    ("assignment", 0.06, SMALL),  # shifts the flag as much as the leak of 0.1
+    ("assignment", 0.2, SMALL),
 ]
 POOL: tuple[pd.DataFrame, np.ndarray] | None = None
 
@@ -85,8 +90,10 @@ def fast_scores(x: pd.DataFrame, t: np.ndarray, y: np.ndarray, seed: int) -> dic
     return out
 
 
-def replicate(task: tuple[str, float, int, int]) -> pd.DataFrame:
-    scenario, strength, n, rep = task
+def draw(
+    scenario: str, strength: float, n: int, rep: int
+) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    """Features, placebo mailing and purchases of one simulated experiment."""
     x_all, y_all = POOL
     rng = np.random.default_rng([rep, SCENARIOS.index((scenario, strength, n))])
     ix = rng.choice(len(y_all), n, replace=False)
@@ -103,7 +110,15 @@ def replicate(task: tuple[str, float, int, int]) -> pd.DataFrame:
         y = np.where((t == 1) & (y == 0) & (rng.random(n) < p_convert), 1, y)
     if scenario == "leak":
         flag = np.maximum(flag, t * y * (rng.random(n) < strength))
+    if scenario == "assignment":
+        flag = np.maximum(flag, t * (rng.random(n) < strength))
     x["campaign_flag"] = flag
+    return x, t, y
+
+
+def replicate(task: tuple[str, float, int, int]) -> pd.DataFrame:
+    scenario, strength, n, rep = task
+    x, t, y = draw(scenario, strength, n, rep)
     dropped = audit_features(x, t)
     raw = claims(fast_scores(x, t, y, rep), t, y, seed=rep).assign(audit=False)
     if dropped:

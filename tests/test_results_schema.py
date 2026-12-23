@@ -54,6 +54,7 @@ SCHEMA = {
     "uplift_cost": ["dataset", "c_over_ate", "gain_median", "gain_ci_lo", "gain_ci_hi"],
     "uplift_profile": ["dataset", "feature", "top30_mean", "bottom20_mean"],
     "h5_simple_rules": ["dataset", "rule", "share_of_effect_at_30", "ci_lo", "ci_hi", "diff_ci_lo"],
+    "generic_ml_retrained": ["scenario", "strength", "version", "replications", "claim_rate"],
     "protocol_simulation": ["scenario", "strength", "n", "audit", "inference", "claim_rate"],
     "protocol_real": ["dataset", "features", "inference", "gain", "lo", "hi", "claimed"],
     "kion_outcomes": ["outcome", "sample", "beta_pct", "p_perm", "p_mc", "p_shift", "p_holm_mc"],

@@ -1,0 +1,11 @@
+scenario,strength,version,replications,claim_rate,gain_mean,claim_rate_se
+placebo,0.0,fixed,120,0.0,0.0002,0.0
+placebo,0.0,retrained,120,0.0,-0.0002,0.0
+leak,0.1,fixed,120,0.2583,0.0067,0.04
+leak,0.1,retrained,120,0.075,0.0054,0.024
+effect,0.06,fixed,120,0.475,0.0096,0.0456
+effect,0.06,retrained,120,0.3917,0.0092,0.0446
+leak,0.2,fixed,120,1.0,0.0225,0.0
+leak,0.2,retrained,120,1.0,0.0209,0.0
+assignment,0.2,fixed,120,0.4167,0.0092,0.045
+assignment,0.2,retrained,120,0.2083,0.0073,0.0371

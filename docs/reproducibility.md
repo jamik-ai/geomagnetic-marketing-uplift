@@ -43,6 +43,7 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 25 | `25_simple_rules.py` | кэш прогнозов из шагов 14–15 | `h5_simple_rules.csv` (модель против простых правил) | ≈ 5 мин |
 | 26 | `26_protocol_simulation.py` | контрольная группа X5 | `protocol_simulation.csv` (ложные и верные находки протоколов) | ≈ 2,5 ч |
 | 27 | `27_protocol_real.py` | X5, «Лента» | `protocol_real.csv` (протокол и его части на реальных данных) | ≈ 1,5 ч |
+| 28 | `28_generic_ml_retrained.py` | контрольная группа X5 (файл шага 26) | `generic_ml_retrained.csv` (Generic ML с обучением моделей на каждом делении) | ≈ 1 ч |
 | 17 | `17_make_figures.py` | результаты | `reports/figures/*.png` | секунды |
 | 21 | `21_summary_figures.py` | таблицы результатов | `figures/summary_*.png` (итоговые графики для слайдов) | секунды |
 | 22 | `22_build_presentation.py` | шаблон ИТМО, результаты, рисунки | `presentation/presentation.pptx` (+ PDF) | секунды |

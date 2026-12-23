@@ -38,6 +38,7 @@ analyze:  ## Оценки H1–H5 -> reports/results (банковские ша�
 	$(PY) scripts/25_simple_rules.py
 	$(PY) scripts/26_protocol_simulation.py
 	$(PY) scripts/27_protocol_real.py
+	$(PY) scripts/28_generic_ml_retrained.py
 ifneq ($(BANK),)
 	$(PY) scripts/08_bank_panel.py
 	$(PY) scripts/10_h4_segments_bank.py
