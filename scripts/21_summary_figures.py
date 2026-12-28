@@ -110,17 +110,23 @@ def ablation(path) -> None:
     ax.set_yticks(range(len(rows)), [r[2] for r in rows])
     ax.set_ylim(len(rows) - 0.5, -0.6)
     ax.set_xlim(-62, 32)
-    ax.set_xlabel("эффект дня бури, %")
+    ax.set_xlabel("отличие активного дня (Kp ≥ 4) от спокойного, %")
     ax.grid(axis="y", visible=False)
     P.ru_ticks(ax, "x")
     headline(
         fig,
-        "Наивный «эффект» бурь — в основном сезонность",
-        "Эффект дня бури до и после учёта календаря, тренда и погоды",
+        "Наивный «эффект» активности — в основном сезонность",
+        "Активные дни (Kp ≥ 4) до и после учёта календаря, тренда и погоды",
     )
     handles = [
         P.Line2D(
-            [], [], ls="", marker="o", ms=10, color=GRAY, label="наивно: дни бурь против спокойных"
+            [],
+            [],
+            ls="",
+            marker="o",
+            ms=10,
+            color=GRAY,
+            label="наивно: активные дни против спокойных",
         ),
         P.Line2D(
             [], [], ls="", marker="o", ms=10, color=BLUE, label="с учётом календаря, тренда, погоды"
@@ -225,12 +231,12 @@ def effects(path) -> None:
     ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.set_ylim(len(rows) - 0.4, -0.6)
     ax.set_xlim(-12, 17)
-    ax.set_xlabel("эффект дня бури, % (оценка и 95 % интервал)")
+    ax.set_xlabel("отличие активного дня (Kp ≥ 4) от спокойного, % (оценка и 95 % интервал)")
     ax.grid(axis="y", visible=False)
     P.ru_ticks(ax, "x")
     headline(
         fig,
-        "Устойчивого эффекта бурь на потребление не видно",
+        "Связи активных дней с потреблением не видно",
         "Банк: p = 0,12; Kion: p = 0,036, с поправкой Холма на четыре исхода — 0,14",
     )
     footnote(
@@ -281,7 +287,7 @@ def attention(path) -> None:
     P._point(a1, f.index, f.values, color=BLUE, size=7)
     a1.set_ylim(0, 100)
     a1.set_title(
-        "Прогноз NOAA: вероятность бури на завтра, %", loc="left", fontsize=12.5, color=P.INK_2
+        "Прогноз NOAA: вероятность Kp ≥ 4 на завтра, %", loc="left", fontsize=12.5, color=P.INK_2
     )
     a2.plot(v.index, v[main], color=BLUE, lw=2.6)
     a2.plot(v.index, v[placebo], color=GRAY, lw=2.0)
@@ -311,13 +317,13 @@ def attention(path) -> None:
     P.ru_ticks(a2, "y")
     headline(
         fig,
-        "Прогноз бури разгоняет интерес к ней",
-        "Октябрь–ноябрь 2021: просмотры растут вслед за прогнозом; голубым — дни бурь",
+        "Просмотры статьи о бурях растут вместе с прогнозом",
+        "Октябрь–ноябрь 2021; голубым — активные дни (Kp ≥ 4)",
     )
     footnote(
         fig,
         f"По {P.ru_number(att.n, 0)} дням: +10 п.п. вероятности в прогнозе → "
-        f"{pct(att.forecast_pct)} просмотров,\nв дни без бури — {pct(calm.forecast_pct)}.",
+        f"{pct(att.forecast_pct)} просмотров,\nв спокойные дни — {pct(calm.forecast_pct)}.",
     )
     P._save(fig, path)
 
@@ -479,7 +485,6 @@ def leak(path) -> None:
         "E5": "E5  E4 + слабая искусственная утечка",
         "E6": "E6  E4 + сильная искусственная утечка",
         "E7": "E7  оба признака перемешаны",
-        "E8": "E8  перемешаны внутри групп",
     }
     style()
     fig, ax = plt.subplots(figsize=(8.2, 4.6) if BARE else (10, 5.8))

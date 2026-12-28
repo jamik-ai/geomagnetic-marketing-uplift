@@ -81,7 +81,7 @@ def main() -> None:
     P.plot_forest(
         forest_rows(),
         out / "fig_forest_h1_h2.png",
-        "эффект бури (Kp ≥ 4) на потребление, % (оценка и 95 % интервал по перестановкам)",
+        "отличие активного дня (Kp ≥ 4) от спокойного, % (оценка и 95 % интервал по перестановкам)",
     )
     made.append("fig_forest_h1_h2.png")
     P.plot_event_study(
