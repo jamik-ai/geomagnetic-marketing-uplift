@@ -32,7 +32,7 @@ VERDICTS = pd.DataFrame(
         (
             "H1",
             "Uplift-модели позволяют выделить группы клиентов с различным средним эффектом рассылки",
-            "Подтверждена на X5; на «Ленте» не доказано",
+            "Подтверждена на X5; на «Ленте» надёжно не показана",
         ),
         (
             "H2",
@@ -108,7 +108,7 @@ def overview() -> None:
     limit = table("nested_threshold").set_index(["dataset", "strategy"]).loc[("x5", "uplift_model")]
     leak = table("leak_experiment").set_index(["dataset", "experiment", "protocol"])
     leaked = leak.loc[("lenta", "E1", "independent")]
-    clean = leak.loc[("lenta", "E4", "independent")]
+    checked = table("nested_ablation").set_index(["dataset", "variant"]).loc[("lenta", "B6")]
     attention = table("attention_placebo").set_index("article").loc["Геомагнитная буря"]
     notes = [
         (
@@ -122,8 +122,8 @@ def overview() -> None:
             f"95 % ДИ [{ru_number(limit.break_even_lo, 2)}; {ru_number(limit.break_even_hi, 2)}]",
         ),
         (
-            "«Лента»: с утечкой и без неё",
-            f"{percent(leaked.share_at_30)} → {percent(clean.share_at_30)}",
+            "«Лента»: до и после проверки признаков",
+            f"{percent(leaked.share_at_30)} → {percent(checked.share_at_30)}",
             "доля эффекта на 30 % клиентов",
         ),
         (

@@ -243,7 +243,7 @@ def build(args) -> None:
                     r.font.bold = True
                     r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 
-    x5, lenta = n["x5"], n["lenta"]
+    x5 = n["x5"]
     head = {"bold": True, "size": 18, "color": ACCENT}
 
     # 2. problem, hypotheses, aim
@@ -344,9 +344,9 @@ def build(args) -> None:
             (f"Модель отклика: {ru(100 * x5.loc['response'].share_at_30, 0)} % — хуже случайного выбора",
              {"bullet": True}),
             (f"Правило «редкие покупатели»: {share(rare)}", {"bullet": True}),
-            (f"«Лента»: {share(lenta.loc['uplift_model'])}, от случайного выбора не отличается",
+            (f"«Лента» после проверки признаков: {share(n['ablation'].loc[('lenta', 'B6')])}, от случайного выбора не отличается",
              {"bullet": True, "after": 12}),
-            ("H1 подтверждена на X5, на «Ленте» — нет", {"bold": True, "size": 17, "color": ACCENT}),
+            ("H1 подтверждена на X5, на «Ленте» надёжно не показана", {"bold": True, "size": 17, "color": ACCENT}),
         ],
         size=15,
     )  # fmt: skip
@@ -362,6 +362,7 @@ def build(args) -> None:
             ("«Лента», независимый тест", {"bold": True, "color": ACCENT}),
             (f"Все признаки: {share(e1)}", {"bullet": True}),
             (f"Без двух признаков: {share(e4)}", {"bullet": True}),
+            (f"После проверки всех признаков: {share(n['ablation'].loc[('lenta', 'B6')])}", {"bullet": True}),
             (f"Те же признаки перемешаны: {share(e7)}", {"bullet": True, "after": 12}),
             ("Симуляция, выгоды нет", {"bold": True, "color": ACCENT}),
             (f"Повторные деления ошибаются в {ru(100 * sim['repeated_splits', False], 0)} % случаев, "
