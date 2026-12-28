@@ -43,7 +43,7 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 26 | `26_protocol_simulation.py` | контрольная группа X5 | `protocol_simulation.csv` (ложные и верные находки протоколов) | ≈ 2,5 ч |
 | 27 | `27_protocol_real.py` | X5, «Лента» | `protocol_real.csv` (протокол и его части на реальных данных) | ≈ 1,5 ч |
 | 28 | `28_generic_ml_retrained.py` | контрольная группа X5 (файл шага 26) | `generic_ml_retrained.csv` (Generic ML с обучением моделей на каждом делении) | ≈ 1 ч |
-| 29 | `29_nested_scores.py` | X5, «Лента» | прогнозы независимого теста (60/20/20) в `data/interim/nested/` | X5 ≈ 15 мин, «Лента» ≈ 3 ч** |
+| 29 | `29_nested_scores.py` | X5, «Лента» | прогнозы независимого теста (60/20/20) в `data/interim/nested/` | X5 ≈ 15 мин, «Лента» ≈ 3 ч** на одно деление клиентов (делений 10 и 3) |
 | 30 | `30_nested_tables.py` | прогнозы шага 29 | `nested_{summary,curves,cost,threshold,repeats}.csv` | ≈ 20 мин |
 | 31 | `31_leak_and_ablation.py` | прогнозы шага 29 | `leak_experiment.csv`, `nested_ablation.csv` | ≈ 40 мин |
 | 32 | `32_lenta_balance.py` | X5, «Лента» | `lenta_balance_tests.csv`, `lenta_ate_sensitivity.csv` | ≈ 30 мин |
