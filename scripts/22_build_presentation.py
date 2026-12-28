@@ -180,6 +180,12 @@ def share(row, digits: int = 0) -> str:
     return f"{ru(100 * row.share_at_30, digits)} % [{lo}; {hi}]"
 
 
+def gain(row) -> str:
+    """Gain at a contact cost equal to the average effect."""
+    point, lo, hi = (100 * row[f"gain_1.0{end}"] for end in ("", "_lo", "_hi"))
+    return f"{ru(point, 0, True)} % [{ru(lo, 0)}; {ru(hi, 0)}]"
+
+
 def numbers() -> dict:
     summary = read_table("nested_summary")
     ablation = read_table("nested_ablation")
@@ -359,11 +365,11 @@ def build(args) -> None:
     text(
         s, Inches(8.6), TOP + Inches(0.4), Inches(4.3), Inches(5),
         [
-            ("«Лента», независимый тест", {"bold": True, "color": ACCENT}),
-            (f"Все признаки: {share(e1)}", {"bullet": True}),
-            (f"Без двух признаков: {share(e4)}", {"bullet": True}),
-            (f"После проверки всех признаков: {share(n['ablation'].loc[('lenta', 'B6')])}", {"bullet": True}),
-            (f"Те же признаки перемешаны: {share(e7)}", {"bullet": True, "after": 12}),
+            ("«Лента», независимый тест: выигрыш при c = τ̄", {"bold": True, "color": ACCENT}),
+            (f"Все признаки: {gain(e1)}", {"bullet": True}),
+            (f"Без двух признаков: {gain(e4)}", {"bullet": True}),
+            (f"После проверки всех признаков: {gain(n['ablation'].loc[('lenta', 'B6')])}", {"bullet": True}),
+            (f"Два признака перемешаны: {gain(e7)}", {"bullet": True, "after": 12}),
             ("Симуляция, выгоды нет", {"bold": True, "color": ACCENT}),
             (f"Повторные деления ошибаются в {ru(100 * sim['repeated_splits', False], 0)} % случаев, "
              f"Generic ML — в {ru(100 * sim['median_interval', False], 0)} %", {"bullet": True}),
