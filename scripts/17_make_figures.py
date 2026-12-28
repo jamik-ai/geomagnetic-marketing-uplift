@@ -46,7 +46,7 @@ def forest_rows() -> pd.DataFrame:
         bank_row("Офлайн-канал (20 MCC)", "ln_tx[offline]", "ln операций, офлайн"),
         bank_row("Онлайн-канал (12 MCC)", "ln_tx[online]", "ln операций, онлайн"),
         bank_row(
-            "Онлайн − офлайн (H2)", "H2 diff: ln_tx[online]-ln_tx[offline]", "онлайн − офлайн"
+            "Онлайн − офлайн (H4.3)", "H2 diff: ln_tx[online]-ln_tx[offline]", "онлайн − офлайн"
         ),
         short_row("X5", "Число чеков", "X5", "ln_receipts", "X5", "ln чеков"),
         short_row("X5", "Средний чек", "X5", "ln_mean_check", "X5 mean check", "ln среднего чека"),
