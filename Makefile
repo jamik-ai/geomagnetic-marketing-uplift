@@ -23,28 +23,34 @@ ifneq ($(BANK),)
 	$(PY) scripts/03_prepare_bank.py
 endif
 
-analyze:  ## Оценки H1–H5 -> reports/results (банковские шаги — только если есть данные)
+analyze:  ## Оценки -> reports/results (закрытые банковские шаги — только если есть данные)
 	$(PY) scripts/05_h1_daily_series.py
 	$(PY) scripts/06_h1_event_study.py
 	$(PY) scripts/07_kion_robustness.py
 	$(PY) scripts/09_h4_segments_x5.py
 	$(PY) scripts/19_h4_causal_forest_x5.py
 	$(PY) scripts/20_ablation_controls.py
-	$(PY) scripts/14_h5_uplift_x5.py
-	$(PY) scripts/15_h5_replication.py
+	$(PY) scripts/12_h3_forecast_vs_fact.py
+	$(PY) scripts/13_h3_attention.py
+	$(PY) scripts/16_power_simulation.py
+	$(PY) scripts/33_kp_thresholds.py
 	$(PY) scripts/18_m5_replication.py
 	$(PY) scripts/23_kion_density.py
+	$(PY) scripts/14_h5_uplift_x5.py
+	$(PY) scripts/15_h5_replication.py
 	$(PY) scripts/24_uplift_targeting.py
 	$(PY) scripts/25_simple_rules.py
 	$(PY) scripts/26_protocol_simulation.py
 	$(PY) scripts/27_protocol_real.py
 	$(PY) scripts/28_generic_ml_retrained.py
+	$(PY) scripts/29_nested_scores.py
+	$(PY) scripts/30_nested_tables.py
+	$(PY) scripts/31_leak_and_ablation.py
+	$(PY) scripts/32_lenta_balance.py
+	$(PY) scripts/34_retrain_bootstrap.py
 ifneq ($(BANK),)
 	$(PY) scripts/08_bank_panel.py
 	$(PY) scripts/10_h4_segments_bank.py
-	$(PY) scripts/12_h3_forecast_vs_fact.py
-	$(PY) scripts/13_h3_attention.py
-	$(PY) scripts/16_power_simulation.py
 endif
 
 figures:  ## Рисунки -> reports/figures
@@ -55,7 +61,7 @@ all: data prepare analyze figures  ## Всё по порядку
 
 reproduce:  ## Пересчитать в reports/results_repro и сравнить с закоммиченными результатами
 	GEOMAG_RESULTS_DIR=reports/results_repro $(MAKE) analyze
-	$(PY) scripts/compare_results.py --candidate reports/results_repro
+	$(PY) scripts/compare_results.py --candidate reports/results_repro $(if $(BANK),--bank)
 
 test:  ## Тесты (данные не нужны)
 	$(PY) -m pytest
