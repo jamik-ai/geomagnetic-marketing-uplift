@@ -1,0 +1,14 @@
+dataset,seed,chosen,qini,share_at_30,break_even,gain_at_0.5,gain_at_0.8,gain_at_1.0
+x5,0,T-learner/S-learner/S-learner/DR-learner/Class-transform,0.010378139915120687,0.52788,0.64599,-0.04467,0.07754,0.2302
+x5,1,S-learner/X-learner/S-learner/DR-learner/S-learner,0.011635964968157116,0.55721,0.57618,-0.02346,0.08662,0.22565
+x5,2,DR-learner/S-learner/S-learner/S-learner/S-learner,0.012777141220546125,0.55106,0.36181,0.02665,0.12227,0.25486
+x5,3,S-learner/X-learner/S-learner/X-learner/Class-transform,0.01112891591925755,0.51421,0.6858,-0.05732,0.09083,0.22753
+x5,4,S-learner/Class-transform/R-learner/S-learner/S-learner,0.011388305500657498,0.53828,0.62475,-0.03875,0.06694,0.23795
+x5,5,X-learner/S-learner/Class-transform/S-learner/S-learner,0.012198318893670899,0.52278,0.55427,-0.02197,0.10507,0.2127
+x5,6,S-learner/S-learner/S-learner/S-learner/DR-learner,0.0111321233584054,0.55087,0.72063,-0.03536,0.04045,0.17495
+x5,7,DR-learner/Class-transform/X-learner/S-learner/S-learner,0.011254441781889517,0.49979,0.60112,-0.02249,0.11526,0.22211
+x5,8,X-learner/S-learner/S-learner/X-learner/T-learner,0.012510669365969743,0.49241,0.47408,0.00634,0.12669,0.25323
+x5,9,Class-transform/S-learner/X-learner/S-learner/T-learner,0.011786269753558589,0.54768,0.56988,-0.01596,0.11247,0.23627
+lenta,0,S-learner/S-learner/R-learner/S-learner/T-learner,0.0057573888959187485,0.5079,0.77079,-0.04642,0.02768,0.14968
+lenta,1,T-learner/X-learner/Class-transform/R-learner/DR-learner,0.004995422844241693,0.41014,0.76107,-0.03142,0.01752,0.13654
+lenta,2,R-learner/X-learner/R-learner/DR-learner/T-learner,0.0013239962335767652,0.3552,0.88908,-0.05798,-0.02798,0.06827
