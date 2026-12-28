@@ -122,7 +122,7 @@ def overview() -> None:
             f"95 % ДИ [{ru_number(limit.break_even_lo, 2)}; {ru_number(limit.break_even_hi, 2)}]",
         ),
         (
-            "«Лента»: до и после проверки признаков",
+            "«Лента»: до и после проверки",
             f"{percent(leaked.share_at_30)} → {percent(checked.share_at_30)}",
             "доля эффекта на 30 % клиентов",
         ),
@@ -135,7 +135,7 @@ def overview() -> None:
     for col, (label, value, note) in zip(st.columns(4), notes, strict=True):
         col.metric(label, value, note, delta_color="off", delta_arrow="off")
     st.subheader("Гипотезы и итоги")
-    st.dataframe(VERDICTS, hide_index=True, width="stretch")
+    st.table(VERDICTS.set_index(VERDICTS.columns[0]))  # wraps long text
     st.info(
         "Меняет ли геомагнитная активность сам эффект рассылки, по этим данным проверить нельзя: "
         "даты отправки в экспериментах неизвестны."
