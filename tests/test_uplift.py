@@ -10,7 +10,6 @@ from geomag.uplift import (
     assignment_auc,
     ate_and_se,
     balance_table,
-    bootstrap_gain,
     class_transform_target,
     gain_curve,
     incremental_gain,
@@ -29,8 +28,7 @@ SECTION = {
         "subsample": 0.8,
         "colsample_bytree": 0.8,
     },
-    "bootstrap_qini": 5,
-    "bootstrap_profit": 5,
+    "bootstrap": 20,
     "cost_ratio_c_over_ate": [0.5, 1.0],
 }
 
@@ -101,10 +99,9 @@ def test_run_experiment_learns_the_heterogeneity(experiment):
     # профиль IG: охват 50 % лучших должен давать почти весь эффект массовой рассылки
     best = ranking.loc[list(LEARNERS), "ig_50"].max()
     assert best > 0.8 * ranking.loc["Random", "ig_100"]
-    assert {"gain", "gain_ci_lo", "gain_ci_hi", "opt_phi", "c_over_ate"} <= set(
-        out["profit"].columns
-    )
-    assert (out["profit"].gain > 0).all()
+    paired = out["paired"]
+    assert len(paired) == 15 and (paired.delta_qini >= 0).all()
+    assert (paired.p_holm >= paired.p).all()
     splits = out["profit_splits"]
     assert splits.share_positive.between(0, 1).all() and (splits.gain_median > 0).all()
     assert out["summary"].n.iloc[0] == len(y)
@@ -139,21 +136,27 @@ def test_class_transform_ranks_assignment_when_a_feature_leaks_it():
     assert assignment_auc(clean, t, params) == pytest.approx(0.5, abs=0.02)
 
 
-def test_scores_fingerprint_depends_on_features_values_and_params():
-    x = pd.DataFrame({"a": np.arange(100.0), "b": 1.0})
-    base = scores_fingerprint(x, {"p": 1})
-    assert base == scores_fingerprint(x.copy(), {"p": 1, "n_jobs": 8})
-    assert base != scores_fingerprint(x, {"p": 2})
-    assert base != scores_fingerprint(x[["a"]], {"p": 1})
-    assert base != scores_fingerprint(x.assign(b=2.0), {"p": 1})
-
-
-def test_bootstrap_gain_covers_a_clear_effect_and_shape(experiment):
-    _, t, y, tau = experiment
-    scores = dict.fromkeys(LEARNERS, tau + 1e-6 * np.arange(len(y)))
-    gain = bootstrap_gain(scores, t, y, [0.125, 0.25], n_boot=20)
-    assert gain.shape == (20, 2)
-    assert (np.percentile(gain, 2.5, axis=0) > 0).all()
+def test_scores_fingerprint_covers_everything_the_scores_depend_on():
+    x = pd.DataFrame({"a": np.arange(5000.0), "b": 1.0})
+    t, y = np.arange(5000) % 2, np.arange(5000) % 3 // 2
+    base = scores_fingerprint(x, {"p": 1}, t, y, 5, 0)
+    assert base == scores_fingerprint(x.copy(), {"p": 1, "n_jobs": 8}, t, y, 5, 0)
+    one_cell = x.copy()
+    one_cell.loc[3, "a"] = -1.0  # a change outside any subsample must be noticed
+    flipped = t.copy()
+    flipped[7] = 1 - flipped[7]
+    outcome = y.copy()
+    outcome[7] = 1 - outcome[7]
+    others = [
+        scores_fingerprint(x, {"p": 2}, t, y, 5, 0),
+        scores_fingerprint(x[["a"]], {"p": 1}, t, y, 5, 0),
+        scores_fingerprint(one_cell, {"p": 1}, t, y, 5, 0),
+        scores_fingerprint(x, {"p": 1}, flipped, y, 5, 0),
+        scores_fingerprint(x, {"p": 1}, t, outcome, 5, 0),
+        scores_fingerprint(x, {"p": 1}, t, y, 3, 0),
+        scores_fingerprint(x, {"p": 1}, t, y, 5, 1),
+    ]
+    assert base not in others and len(set(others)) == len(others)
 
 
 def test_x5_features_ignore_redemptions_after_the_purchase_history(tmp_path, monkeypatch):

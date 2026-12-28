@@ -1,6 +1,6 @@
 """H5: uplift-таргетинг на рандомизированном эксперименте X5 RetailHero (200 039 клиентов).
 
-Результаты: reports/results/h5_x5_{summary,balance,ranking,profit,profit_splits,curves}.csv
+Результаты: reports/results/h5_x5_{summary,balance,ranking,paired,profit_splits,curves}.csv
 """
 
 from __future__ import annotations
@@ -49,11 +49,11 @@ def main() -> None:
         save_table(
             table,
             f"h5_x5_{name}",
-            decimals={"profit": 5, "profit_splits": 5, "summary": 6}.get(name, 4),
+            decimals={"paired": 5, "profit_splits": 5, "summary": 6}.get(name, 4),
         )
     print(out["summary"].round(4).to_string())
     print(out["ranking"].round(4).to_string())
-    print(out["profit"].round(5).to_string())
+    print(out["paired"].round(5).to_string())
     print(out["profit_splits"].round(5).to_string())
 
 

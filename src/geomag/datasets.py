@@ -199,9 +199,22 @@ def read_csv_compact(path: Path, chunksize: int = 100_000) -> pd.DataFrame:
     return pd.concat(parts, ignore_index=True)
 
 
+def read_csv_cached(path: Path) -> pd.DataFrame:
+    """``read_csv_compact`` with a parquet copy in ``data/interim`` (tens of times faster)."""
+    copy = get_paths().interim / f"{path.name.split('.')[0]}.parquet"
+    if copy.exists() and copy.stat().st_mtime > path.stat().st_mtime:
+        return pd.read_parquet(copy)
+    d = read_csv_compact(path)
+    d.to_parquet(copy)
+    return d
+
+
 def lenta_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
-    """Эксперимент «Ленты»: признаки, воздействие (группа test), отклик response_att."""
-    d = read_csv_compact(get_paths().raw / "uplift" / "lenta_dataset.csv.gz")
+    """Эксперимент «Ленты»: признаки, воздействие (группа test), отклик response_att.
+
+    ``response_att`` is a visit to the store after the mailing, not a purchase or its amount.
+    """
+    d = read_csv_cached(get_paths().raw / "uplift" / "lenta_dataset.csv.gz")
     t = (d.group == "test").astype(int).to_numpy()
     y = d.response_att.to_numpy()
     x = d.drop(columns=["group", "response_att"])
@@ -211,8 +224,89 @@ def lenta_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     return x, t, y
 
 
+LEAK_BASE = 0.3  # share of customers with the artificial flag "responded to campaigns"
+LEAK_STRENGTH = {"weak": 0.02, "strong": 0.2}  # share of mailed customers whose flag is updated
+LATE_COLUMNS = {
+    "x5": ["redeem_lag", "never_redeemed"],
+    "lenta": ["response_sms", "response_viber"],
+}
+FEATURE_SETS = {
+    "x5": ("all", "clean", "weak", "strong", "shuffled", "audited"),
+    "lenta": (
+        "all",
+        "no_sms",
+        "no_viber",
+        "clean",
+        "weak",
+        "strong",
+        "shuffled",
+        "shuffled_within",
+        "audited",
+    ),
+}
+
+
+def leak_experiment(
+    name: str, features: str, seed: int = 0
+) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    """Mailing data with a controlled leak of the assignment into the features.
+
+    ``all``: published features (X5: first redemptions up to Nov 2019); ``no_sms``, ``no_viber``,
+    ``clean``: without one or all suspicious features (X5: redemptions after the purchase history
+    are unknown); ``weak``, ``strong``: ``clean`` plus a flag updated for a share of the mailed
+    customers; ``shuffled``: suspicious features permuted over all customers; ``shuffled_within``:
+    permuted inside the arms, which keeps their link with the assignment and destroys the link with
+    everything else. ``audited`` is ``all``; the audit itself runs on training customers.
+    """
+    late = LATE_COLUMNS[name]
+    clean = features in ("clean", "weak", "strong")
+    if name == "x5":
+        x, t, y = x5_uplift_data(late_redemptions=not clean)
+    else:
+        x, t, y = lenta_data()
+    rng = np.random.default_rng([seed, 41])
+    if name == "lenta" and features != "all":
+        drop = {"no_sms": late[:1], "no_viber": late[1:]}.get(features, late if clean else [])
+        x = x.drop(columns=drop)
+    if features in LEAK_STRENGTH:
+        flag = rng.random(len(t)) < LEAK_BASE
+        updated = (t == 1) & (rng.random(len(t)) < LEAK_STRENGTH[features])
+        x["campaign_flag"] = (flag | updated).astype("float32")
+    if features.startswith("shuffled"):
+        order = np.arange(len(t))
+        groups = [t == 0, t == 1] if features == "shuffled_within" else [np.ones(len(t), bool)]
+        for g in groups:
+            order[g] = rng.permutation(np.flatnonzero(g))
+        for col in late:
+            x[col] = x[col].to_numpy()[order]
+    return x, t, y
+
+
+def rfm_columns(name: str, x: pd.DataFrame) -> pd.DataFrame:
+    """Recent activity, frequency and money for RFM rules, "more is better".
+
+    Lenta publishes no date of the last visit, so its first column is the number of receipts over
+    the last three months; receipts and sales are summed over the published product groups.
+    """
+    if name == "x5":
+        return pd.DataFrame({"r": -x.recency, "f": x.n_rec, "m": x.spend})
+    if name == "megafon":
+        raise ValueError("MegaFon features are anonymous: RFM is not defined")
+
+    def total(prefix: str) -> pd.Series:
+        return x.filter(regex=f"^{prefix}").sum(axis=1)
+
+    return pd.DataFrame(
+        {
+            "r": total("cheque_count_3m_"),
+            "f": total("cheque_count_12m_"),
+            "m": total("sale_sum_12m_"),
+        }
+    )
+
+
 def megafon_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     """Эксперимент МегаФона: 50 анонимных признаков, воздействие, конверсия."""
-    d = read_csv_compact(get_paths().raw / "uplift" / "megafon_dataset.csv.gz")
+    d = read_csv_cached(get_paths().raw / "uplift" / "megafon_dataset.csv.gz")
     t = (d.treatment_group == "treatment").astype(int).to_numpy()
     return d.drop(columns=["treatment_group", "conversion"]), t, d.conversion.to_numpy()

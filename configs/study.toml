@@ -4,8 +4,11 @@
 # нигде эти числа не дублируют.
 
 [storm]
-kp_threshold = 4.0          # «буря»: суточный максимум трёхчасового Kp >= 4
-kp_threshold_g1 = 5.0       # проверка дозы: уровень G1 по шкале NOAA
+kp_threshold = 4.0          # день повышенной геомагнитной активности: суточный максимум Kp >= 4
+                            # (рабочее определение; буря G1 по шкале NOAA начинается с Kp = 5)
+kp_threshold_g1 = 5.0       # буря уровня G1 по шкале NOAA
+kp_thresholds = [4.0, 5.0, 6.0]   # чувствительность к порогу (scripts/33_kp_thresholds.py)
+min_event_days = 5          # при меньшем числе дней эффект порога не оценивается
 utc_offset_hours = 3        # сутки бури по московскому времени (покупки и погода — местные сутки)
 m5_utc_offset_hours = -6    # M5 (США): центральное время
 
@@ -64,6 +67,12 @@ attention_quantile = 0.6666666666666666    # верхняя треть оста�
 [wikipedia]
 project = "ru.wikipedia"
 articles = ["Геомагнитная_буря", "Солнечная_вспышка"]   # вторая — плацебо-статья
+# Тематические плацебо: космос и погода без связи с прогнозом бурь.
+topic_placebos = ["Лунное_затмение", "Солнечная_система", "Атмосферное_давление"]
+# Контрольная группа: статьи о явлениях природы, медиана суточных просмотров которых отличается от
+# медианы основной статьи не более чем вдвое (отобраны по посещаемости, до оценки регрессий).
+controls = ["Гроза", "Туман", "Град", "Ледник", "Муссон", "Циклон", "Айсберг", "Оползень",
+            "Водопад", "Прилив_и_отлив", "Лавина", "Сталактит"]
 
 # Каналы MCC заданы до оценки и не пересматриваются по результатам.
 [channels]
@@ -92,11 +101,15 @@ min_samples_leaf = 2000     # наблюдений «клиент × день» 
 folds = 5
 seed = 0
 
+[uplift.nested]             # независимый тест 60/20/20 (scripts/29-31)
+bootstrap = { x5 = 5000, lenta = 2000 }
+repeats = 10                # повторы внешней кросс-валидации с другими делениями (X5)
+retrain_replicates = 100    # реплик бутстрепа с переобучением моделей (X5)
+
 [uplift.x5]
 dataset = "x5"
 learning = { n_estimators = 250, learning_rate = 0.03, num_leaves = 15, min_child_samples = 200, subsample = 0.8, colsample_bytree = 0.8 }
-bootstrap_qini = 200
-bootstrap_profit = 300
+bootstrap = 2000            # реплик бутстрепа для Qini, прибыли и повторных делений
 cost_ratio_c_over_m = [0.005, 0.01, 0.02, 0.03]    # c/m в долях маржи
 
 [uplift.lenta]
@@ -105,15 +118,13 @@ dataset = "lenta"
 # несут информацию о назначении рассылки, и модель предсказывает группу, а не эффект.
 exclude_features = ["response_sms", "response_viber"]
 learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7 }
-bootstrap_qini = 100
-bootstrap_profit = 100
+bootstrap = 2000
 cost_ratio_c_over_ate = [0.25, 0.5, 1.0]            # c как доля среднего эффекта рассылки
 
 [uplift.megafon]
 dataset = "megafon"
 learning = { n_estimators = 150, learning_rate = 0.06, num_leaves = 31, min_child_samples = 300, subsample = 0.7, colsample_bytree = 0.7 }
-bootstrap_qini = 100
-bootstrap_profit = 100
+bootstrap = 2000
 cost_ratio_c_over_ate = [0.25, 0.5, 1.0]
 
 [power]                     # симуляция мощности (scripts/16_power_simulation.py)

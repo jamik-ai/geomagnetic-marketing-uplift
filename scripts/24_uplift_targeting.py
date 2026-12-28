@@ -1,8 +1,11 @@
 """H5 in depth: who responds to the mailing, whom it harms, and when targeting pays.
 
 Uses the out-of-fold uplift scores cached by scripts 14/15 (run them, or their ``--fold`` mode,
-first). Everything is evaluated honestly: over ``N_SPLITS`` random splits the best learner (by Qini)
-and the coverage are chosen on one half of the customers and evaluated on the other half.
+first) with the usual protocol: over ``N_SPLITS`` random splits the best learner and the coverage
+are chosen on one half of the customers and evaluated on the other half. The two halves are not
+fully independent (models that scored one were trained on customers of the other), so the headline
+numbers come from the evaluation on independent test customers (scripts 29-30); these tables are
+kept for comparison.
 
 * held-out gain curve IG(phi)/ATE: median over the splits and a 95 % customer-bootstrap interval;
 * deciles of predicted uplift on the evaluation half: observed uplift with its standard error,
@@ -13,8 +16,7 @@ and the coverage are chosen on one half of the customers and evaluated on the ot
   profile: without the features that leak the assignment its models do not beat random targeting.
 
 ``p05``/``p95`` describe the spread over splits of the same customers; ``ci_lo``/``ci_hi`` come
-from ``N_BOOT`` customer bootstrap replicates of the whole selection-evaluation procedure and are
-the ones to use for inference.
+from a customer bootstrap of the median over splits, i.e. of the reported statistic.
 
 Results: reports/results/uplift_{heldout_curves,deciles,cost,profile}.csv
 """
@@ -23,24 +25,20 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from sklift.metrics import qini_auc_score
 
 from geomag.config import load_config
 from geomag.datasets import lenta_data, megafon_data, x5_uplift_data
+from geomag.evaluate import COSTS, GRID, half_split_inference
 from geomag.io import save_table
 from geomag.paths import get_paths
 from geomag.uplift import (
-    LEARNERS,
-    gain_curve,
     half_split,
     lgbm_params,
     model_features,
     out_of_fold_scores,
 )
 
-N_SPLITS, N_BOOT = 100, 200
-GRID = np.linspace(0.01, 1.0, 100)
-COSTS = np.round(np.linspace(0.0, 1.5, 31), 3)  # c / ATE
+N_SPLITS = 100
 LOADERS = {"x5": x5_uplift_data, "lenta": lenta_data, "megafon": megafon_data}
 PROFILE = {
     "x5": {
@@ -75,29 +73,12 @@ def analyse(name: str, cfg: dict) -> dict[str, pd.DataFrame]:
         cache_dir=get_paths().interim / "uplift_cache" / name,
     )
     n = len(y)
-    rng = np.random.default_rng(up["seed"] + 7)
-
-    def evaluate(sel, ev):
-        """Choose the learner and the coverage on ``sel``; gain curve and profit gain on ``ev``."""
-        best = max(LEARNERS, key=lambda m: qini_auc_score(y[sel], scores[m][sel], t[sel]))
-        ig_sel = gain_curve(scores[best][sel], t[sel], y[sel], GRID)
-        ig_ev = gain_curve(scores[best][ev], t[ev], y[ev], GRID)
-        ig_sel, ig_ev = ig_sel / ig_sel[-1], ig_ev / ig_ev[-1]
-        # coverage chosen on the selection half for each cost, profit evaluated on the other half
-        k = np.nanargmax(ig_sel[None, :] - COSTS[:, None] * GRID[None, :], axis=1)
-        # baseline: the better of mailing everyone and mailing no one
-        gain = (ig_ev[k] - COSTS * GRID[k]) - np.maximum(1 - COSTS, 0)
-        return best, ig_ev, gain, GRID[k]
-
-    runs = [evaluate(*half_split(n, rng)) for _ in range(N_SPLITS)]
-    chosen = [r[0] for r in runs]
-    curves, gains, phis = (np.array([r[i] for r in runs]) for i in (1, 2, 3))
-    boot = []
-    for _ in range(N_BOOT):
-        sel, ev = half_split(n, rng)
-        boot.append(evaluate(rng.choice(sel, len(sel)), rng.choice(ev, len(ev)))[1:3])
-    curves_ci = np.nanpercentile([b[0] for b in boot], [2.5, 97.5], axis=0)
-    gains_ci = np.percentile([b[1] for b in boot], [2.5, 97.5], axis=0)
+    halves = half_split_inference(
+        scores, t, y, COSTS, N_SPLITS, up[name]["bootstrap"], seed=up["seed"]
+    )
+    chosen, curves, gains, phis = (halves[k] for k in ("chosen", "share", "gain", "phi"))
+    curves_ci = np.nanpercentile(halves["boot_share"], [2.5, 97.5], axis=0)
+    gains_ci = np.percentile(halves["boot_gain"], [2.5, 97.5], axis=0)
     held = pd.DataFrame(
         {
             "dataset": name,
@@ -127,7 +108,7 @@ def analyse(name: str, cfg: dict) -> dict[str, pd.DataFrame]:
     print(f"{name}: model chosen on the selection half: {model.to_dict()}")
 
     # deciles and profile on one evaluation half, model fixed as the most often chosen one
-    sel, ev = half_split(n, np.random.default_rng(up["seed"] + 11))
+    _, ev = half_split(n, np.random.default_rng(up["seed"] + 11))
     s = scores[best][ev]
     dec = pd.qcut(pd.Series(s).rank(method="first"), 10, labels=False).to_numpy()
     rows = []

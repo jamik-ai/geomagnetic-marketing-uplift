@@ -324,7 +324,7 @@ def plot_uplift_curves(curves: pd.DataFrame, path: str | Path) -> Path:
 
 
 def plot_profit_gain(profits: pd.DataFrame, path: str | Path) -> Path:
-    """Прирост прибыли адресной рассылки над массовой в зависимости от стоимости коммуникации."""
+    """Прирост прибыли адресной рассылки (медиана по делениям) в зависимости от стоимости."""
     apply_style()
     names = [d for d in DATASET_TITLES if d in set(profits.dataset)]
     fig, axes = plt.subplots(1, len(names), figsize=(3.9 * len(names), 3.0))
@@ -334,7 +334,7 @@ def plot_profit_gain(profits: pd.DataFrame, path: str | Path) -> Path:
         x = np.arange(len(d))
         ax.axhline(0, color=INK_2, lw=0.8, zorder=2)
         ax.vlines(x, d.gain_ci_lo, d.gain_ci_hi, color=BLUE, lw=2.0, zorder=3)
-        _point(ax, x, d.gain)
+        _point(ax, x, d.gain_median)
         ax.set_xticks(x)
         ax.set_xlim(-0.5, len(d) - 0.5)
         ax.set_title(DATASET_TITLES[name], fontsize=10)

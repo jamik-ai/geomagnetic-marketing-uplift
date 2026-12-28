@@ -148,22 +148,7 @@ for experiment in ("x5", "lenta", "megafon"):
         "ig_30",
         "ig_100",
     ]
-    SCHEMA[f"h5_{experiment}_profit"] = [
-        "dataset",
-        "best_model",
-        "c_over_m",
-        "c_over_ate",
-        "opt_phi",
-        "mass_profit",
-        "targeted_profit",
-        "gain",
-        "gain_ci_lo",
-        "gain_ci_hi",
-    ]
-    SCHEMA[f"h5_{experiment}_curves"] = ["dataset", "model", "phi", "ig_over_ate"]
-    SCHEMA[f"h5_{experiment}_balance"] = ["feature", "std_diff", "z", "used"]
-# gain over repeated selection/evaluation splits
-for experiment in ("x5", "lenta", "megafon"):
+    SCHEMA[f"h5_{experiment}_paired"] = ["model_a", "model_b", "delta_qini", "ci_lo", "p_holm"]
     SCHEMA[f"h5_{experiment}_profit_splits"] = [
         "dataset",
         "c_over_m",

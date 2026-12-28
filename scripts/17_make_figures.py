@@ -106,7 +106,11 @@ def main() -> None:
         [read_table(f"h5_{name}_curves") for name in ("x5", "lenta", "megafon") if _exists(name)]
     )
     profits = pd.concat(
-        [read_table(f"h5_{name}_profit") for name in ("x5", "lenta", "megafon") if _exists(name)]
+        [
+            read_table(f"h5_{name}_profit_splits")
+            for name in ("x5", "lenta", "megafon")
+            if _exists(name)
+        ]
     )
     P.plot_uplift_curves(curves, out / "fig_uplift_curves.png")
     P.plot_profit_gain(profits, out / "fig_uplift_profit.png")

@@ -6,7 +6,7 @@ Chunked mode for a machine with little memory: ``--fold k`` computes only fold k
 scores to data/interim/uplift_cache/<name>/; a later run without ``--fold`` reuses the saved folds
 (and computes any missing ones) and writes the tables. An interrupted run resumes from the cache.
 
-Результаты: reports/results/h5_<имя>_{summary,balance,ranking,profit,profit_splits,curves}.csv
+Результаты: reports/results/h5_<имя>_{summary,balance,ranking,paired,profit_splits,curves}.csv
 """
 
 from __future__ import annotations
@@ -59,11 +59,11 @@ def main() -> None:
             save_table(
                 table,
                 f"h5_{name}_{table_name}",
-                decimals={"profit": 5, "profit_splits": 5, "summary": 6}.get(table_name, 4),
+                decimals={"paired": 5, "profit_splits": 5, "summary": 6}.get(table_name, 4),
             )
         print(out["summary"].round(4).to_string())
         print(out["ranking"].round(4).to_string())
-        print(out["profit"].round(5).to_string())
+        print(out["paired"].round(5).to_string())
         print(out["profit_splits"].round(5).to_string())
 
 
