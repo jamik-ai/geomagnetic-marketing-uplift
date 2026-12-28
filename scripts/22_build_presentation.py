@@ -467,7 +467,7 @@ def build(args) -> None:
             ("Внимание", {"bold": True, "color": ACCENT}),
             (f"+10 п.п. вероятности в прогнозе NOAA ассоциированы с {ru(main.forecast_pct, 1, True)} % "
              "просмотров статьи", {"bullet": True}),
-            (f"12 контрольных статей: {ru(control.forecast_pct, 1, True)} %; часовые пояса: "
+            (f"12 контрольных статей: {ru(control.forecast_pct, 2, True)} %; часовые пояса: "
              f"от {ru(tz.min(), 1)} до {ru(tz.max(), 1)} %", {"bullet": True, "after": 10}),
             ("Покупки, дни с Kp ≥ 4", {"bold": True, "color": ACCENT}),
             (f"Walmart {ru(walmart.beta_pct, 1, True)} % [{ru(walmart.ci_lo, 1)}; {ru(walmart.ci_hi, 1)}], "
@@ -560,7 +560,8 @@ def build(args) -> None:
     significant = int((n["paired"].p_holm < 0.05).sum())
     text(
         s, Inches(10.3), TOP + Inches(0.4), Inches(2.6), Inches(4),
-        [(f"Значимых различий после поправки: {significant} из 15", {"bold": True})],
+        [(f"Значимых различий после поправки: {significant} из 15", {"bold": True, "after": 8}),
+         ("Лучшую модель назвать нельзя, но и равенство моделей не доказано", {})],
         size=16,
     )  # fmt: skip
 
