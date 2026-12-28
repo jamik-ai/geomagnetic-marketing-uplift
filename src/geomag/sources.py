@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 USER_AGENT = (
-    "geomagnetic-consumer-behavior/0.1 (research; "
-    "https://github.com/jamik-ai/geomagnetic-consumer-behavior)"
+    "geomagnetic-marketing-uplift/0.1 (research; "
+    "https://github.com/jamik-ai/geomagnetic-marketing-uplift)"
 )
 
 GFZ_KP_URL = "https://kp.gfz-potsdam.de/app/files/Kp_ap_since_1932.txt"

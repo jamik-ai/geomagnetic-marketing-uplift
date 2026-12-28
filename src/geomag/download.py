@@ -249,18 +249,28 @@ def fetch_calendar(raw: Path, start: str, end: str, force: bool = False) -> Repo
     return rep
 
 
+def wikipedia_articles(cfg: dict) -> list[str]:
+    """Main article, placebo articles and the control group."""
+    wiki = cfg["wikipedia"]
+    return [*wiki["articles"], *wiki["topic_placebos"], *wiki["controls"]]
+
+
 def fetch_wikipedia(
     raw: Path, project: str, articles: Iterable[str], start: str, end: str, force: bool = False
 ) -> Report:
     """Суточные просмотры статей (пользователи) -> ``wikipedia/pageviews_ru.csv``."""
     rep = Report("wikipedia")
     dest = raw / "wikipedia" / "pageviews_ru.csv"
+    series: dict[str, pd.Series] = {}
     if dest.exists() and not force:
+        old = pd.read_csv(dest, index_col=0, parse_dates=True)
+        series = {a: old[a] for a in old.columns}
+    missing = [a for a in articles if a not in series]
+    if not missing:
         rep.skipped.append(dest.name)
         return rep
     session = _session()
-    series = {}
-    for article in articles:
+    for article in missing:
         url = WIKIMEDIA_URL.format(
             project=project,
             article=requests.utils.quote(article, safe=""),
@@ -389,7 +399,7 @@ def _run_source(key: str, cfg: dict, raw: Path, force: bool) -> Report:
         return fetch_wikipedia(
             raw,
             cfg["wikipedia"]["project"],
-            cfg["wikipedia"]["articles"],
+            wikipedia_articles(cfg),
             ctx_start,
             ctx_end,
             force,

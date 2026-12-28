@@ -3,10 +3,14 @@
 Внимание — логарифм суточных просмотров статьи «Геомагнитная буря» при контроле эффектов
 «месяц × год», дня недели и праздников; плацебо — статья «Солнечная вспышка».
 
+Просмотры Википедии и прогнозы NOAA публикуются за сутки UTC, поэтому геомагнитная активность здесь
+тоже берётся за сутки UTC; остальные варианты выравнивания — в attention_timezones.csv. Связь не
+каузальная: новости и соцсети реагируют на те же события, что и прогноз.
+
 Проверки устойчивости реакции на прогноз: вчерашняя и завтрашняя буря, сила бури (Kp max),
 только спокойные дни. Модерация требует банковских данных.
 
-Результаты: reports/results/attention_response.csv, h3_attention_moderation.csv
+Результаты: reports/results/attention_{response,timezones,placebo}.csv, h3_attention_moderation.csv
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import pandas as pd
 import statsmodels.api as sm
 
 from geomag.config import load_config, window
+from geomag.context import daily_kp, read_kp_3hourly
 from geomag.datasets import (
     bank_available,
     bank_dates,
@@ -28,6 +33,7 @@ from geomag.datasets import (
 from geomag.forecast import forecast_series
 from geomag.inference import calendar_controls, fit_hac, monthly_fe_controls
 from geomag.io import save_table
+from geomag.paths import get_paths
 
 # спецификация -> регрессоры помимо прогноза
 KP_HISTORY = ["kp_max", "kp_lag1", "kp_lag2", "kp_lag3"]
@@ -73,6 +79,111 @@ def attention_response(frame: pd.DataFrame, base: np.ndarray, articles: list[str
     return pd.DataFrame(rows)
 
 
+def kp_history(cfg: dict, index: pd.DatetimeIndex, offset: int) -> pd.DataFrame:
+    """Kp maximum, active-day flag and their lags for days that start at ``UTC - offset`` hours."""
+    kp3 = read_kp_3hourly(get_paths().raw / "kp" / "Kp_ap_since_1932.txt")
+    pad = pd.Timedelta(days=5)
+    days = daily_kp(
+        kp3,
+        str((index.min() - pad).date()),
+        str((index.max() + pad).date()),
+        cfg["storm"]["kp_threshold"],
+        utc_offset_hours=offset,
+    )
+    return pd.DataFrame(
+        {
+            "storm": days.storm,
+            "storm_lag1": days.storm.shift(1),
+            "storm_lead1": days.storm.shift(-1),
+            "kp_max": days.kp_max,
+            **{f"kp_lag{j}": days.kp_max.shift(j) for j in (1, 2, 3)},
+        }
+    ).reindex(index)
+
+
+def coefficient(y: np.ndarray, frame: pd.DataFrame, base: np.ndarray) -> tuple[float, float, int]:
+    """Forecast coefficient (per 10 pp), its HAC error and the number of days, baseline spec."""
+    ok = (frame[["p_fc", "storm"]].notna().all(axis=1) & np.isfinite(y)).to_numpy()
+    x = np.column_stack([frame.p_fc[ok] / 10, frame.storm[ok].to_numpy(float)])
+    fit = fit_hac(y[ok], x, base[ok], 7)
+    return float(fit.params[1]), float(fit.bse[1]), int(ok.sum())
+
+
+def shift_days(series: pd.Series, share: float) -> pd.Series:
+    """Daily series of days that start earlier: ``share`` of the day belongs to the day before."""
+    return share * series.shift(1) + (1 - share) * series
+
+
+def attention_timezones(cfg, dates, forecast, views, base) -> pd.DataFrame:
+    """The baseline specification under different alignments of the daily series.
+
+    Views and forecasts exist only for UTC days. "All in Moscow time" approximates them by
+    weighting two UTC days (three hours of the previous one).
+    """
+    offset = cfg["storm"]["utc_offset_hours"]
+    specs = {
+        "все ряды по суткам UTC": (0, False),
+        "активность по Москве, просмотры и прогноз UTC": (offset, False),
+        "все ряды по Москве (приближённо)": (offset, True),
+        "окно активности сдвинуто на -3 ч": (-3, False),
+    }
+    rows = []
+    for name, (kp_offset, moscow) in specs.items():
+        frame = kp_history(cfg, dates, kp_offset)
+        frame["p_fc"] = shift_days(forecast, offset / 24) if moscow else forecast
+        for article in cfg["wikipedia"]["articles"]:
+            v = shift_days(views[article], offset / 24) if moscow else views[article]
+            b, se, n = coefficient(np.log(v.reindex(dates).to_numpy(float)), frame, base)
+            rows.append(
+                {
+                    "spec": name,
+                    "kp_offset_hours": kp_offset,
+                    "article": article.replace("_", " "),
+                    "n": n,
+                    "b_forecast_per10": b,
+                    "se_forecast": se,
+                    "forecast_pct": 100 * np.expm1(b),
+                    "pct_lo": 100 * np.expm1(b - 1.96 * se),
+                    "pct_hi": 100 * np.expm1(b + 1.96 * se),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def attention_placebo(cfg, frame, views, base) -> pd.DataFrame:
+    """Every placebo article and the direct test of its difference from the main article.
+
+    The difference of coefficients is the coefficient in the regression of the log ratio of views,
+    so its error accounts for the correlation of the two series.
+    """
+    wiki = cfg["wikipedia"]
+    log_views = np.log(views.where(views > 0))
+    main = log_views[wiki["articles"][0]].to_numpy()
+    series = {a: ("плацебо", log_views[a]) for a in [wiki["articles"][1], *wiki["topic_placebos"]]}
+    series["Контрольная группа (среднее)"] = ("контроль", log_views[wiki["controls"]].mean(axis=1))
+    series |= {a: ("контроль: статья", log_views[a]) for a in wiki["controls"]}
+    rows = []
+    for name, (kind, values) in {wiki["articles"][0]: ("основная", None), **series}.items():
+        y = main if values is None else values.to_numpy()
+        b, se, n = coefficient(y, frame, base)
+        d, d_se, _ = (np.nan, np.nan, 0) if values is None else coefficient(main - y, frame, base)
+        rows.append(
+            {
+                "kind": kind,
+                "article": name.replace("_", " "),
+                "median_views": np.nan if name not in views else views[name].median(),
+                "n": n,
+                "b_forecast_per10": b,
+                "se_forecast": se,
+                "forecast_pct": 100 * np.expm1(b),
+                "diff_from_main": d,
+                "diff_se": d_se,
+                "diff_z": d / d_se,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     cfg = load_config()
     inf, fcfg = cfg["inference"], cfg["forecast"]
@@ -80,18 +191,24 @@ def main() -> None:
     articles = cfg["wikipedia"]["articles"]
     dates = pd.date_range(*window(cfg, "attention"))
     ctx = load_context()
-    ctx = ctx.assign(
-        storm_lag1=ctx.storm.shift(1),
-        storm_lead1=ctx.storm.shift(-1),
-        **{f"kp_lag{j}": ctx.kp_max.shift(j) for j in (1, 2, 3)},
-        p_fc=forecast_series(load_forecasts(), ctx.index, fcfg["horizon_days"]),
-    )
-    frame = ctx.join(load_wikipedia()[articles]).reindex(dates)
-    base = monthly_fe_controls(dates, calendar_controls(frame))  # без локдауна и погоды
-    response = attention_response(frame, base, articles)
-    save_table(response, "attention_response")
-    with pd.option_context("display.width", 200):
-        print(response.round(3).to_string())
+    forecast = forecast_series(load_forecasts(), ctx.index, fcfg["horizon_days"])
+    views = load_wikipedia()
+    calendar = ctx.assign(p_fc=forecast).join(views[articles]).reindex(dates)
+    base = monthly_fe_controls(dates, calendar_controls(calendar))  # без локдауна и погоды
+    utc = kp_history(cfg, dates, 0)
+    frame = utc.join(calendar[["p_fc", *articles]])
+    tables = {
+        "attention_response": attention_response(frame, base, articles),
+        "attention_timezones": attention_timezones(
+            cfg, dates, forecast.reindex(dates), views, base
+        ),
+        "attention_placebo": attention_placebo(cfg, frame, views.reindex(dates), base),
+    }
+    for name, table in tables.items():
+        save_table(table, name)
+        with pd.option_context("display.width", 200):
+            print(table.round(3).to_string())
+    frame = calendar  # расходы банка — по московским суткам
 
     if not bank_available():
         print("банковских данных нет: модерация по вниманию не пересчитана")
