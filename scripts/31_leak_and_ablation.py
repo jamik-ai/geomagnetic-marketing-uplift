@@ -61,6 +61,8 @@ def metrics(ev: NestedEvaluation, strategy: Strategy, result: dict) -> dict:
         uplift_auc_score(ev.y[f["test"]], f[f"test/{m}"], ev.t[f["test"]])
         for f, m in zip(ev.folds, strategy.methods, strict=True)
     ]
+    if boot is None:  # a mean over random orders has no interval of its own
+        boot = {k: np.full((1, *np.shape(v)), np.nan) for k, v in point.items()}
     row = {
         "learners": "/".join(dict.fromkeys(strategy.methods)),
         "qini": point["qini"],
@@ -108,6 +110,20 @@ def leak_rows(name: str, features: str, cfg: dict, n_boot: int) -> list[dict]:
     ]
 
 
+def random_row(ev: NestedEvaluation, draws: int = 50) -> dict:
+    """B0: expectation of random targeting, the mean over many random orders of the customers."""
+    rng = np.random.default_rng(50)
+    rows = []
+    for _ in range(draws):
+        folds = [f | {"test/random": rng.random(len(f["test"]))} for f in ev.folds]
+        shuffled = NestedEvaluation.__new__(NestedEvaluation)
+        shuffled.folds, shuffled.t, shuffled.y = folds, ev.t, ev.y
+        strategy = ev.strategy("random", 0.3)
+        point = shuffled.run({"B0": strategy}, 0)["B0"]["point"]
+        rows.append(metrics(shuffled, strategy, {"point": point, "boot": None}))
+    return pd.DataFrame(rows).mean(numeric_only=True).to_dict() | {"learners": "random"}
+
+
 def ablation_rows(name: str, cfg: dict, n_boot: int) -> list[dict]:
     def rows(features: str, build) -> list[dict]:
         folds, t, y = nested_folds(name, features)
@@ -115,7 +131,9 @@ def ablation_rows(name: str, cfg: dict, n_boot: int) -> list[dict]:
         plan = build(ev)
         out = ev.run({k: s for k, (s, _) in plan.items()}, n_boot, cfg["uplift"]["seed"])
         dropped = np.mean([f["dropped"] for f in folds])
-        return [
+        base = {"dataset": name, "variant": "B0", "features": features, "dropped_mean": 0.0}
+        first = [base | random_row(ev) | {"seconds": 0.0}] if features == "clean" else []
+        return first + [
             {
                 "dataset": name,
                 "variant": k,
@@ -131,7 +149,6 @@ def ablation_rows(name: str, cfg: dict, n_boot: int) -> list[dict]:
         *rows(
             "clean",
             lambda ev: {
-                "B0": (ev.strategy("random", 0.3), ()),
                 "B1": (ev.strategy("rfm_score", 0.3), ("rfm_score",)),
                 "B1u": (ev.strategy("rfm_uplift", 0.3), ("rfm_uplift",)),
                 "B2": (ev.strategy("response", 0.3), ("response",)),

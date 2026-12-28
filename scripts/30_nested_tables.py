@@ -36,7 +36,7 @@ RULES = {
     "likely_buyers": "likely_buyers",
     "rfm_score": "rfm_score",
     "rfm_uplift": "rfm_uplift",
-    "random": "random",
+    "rare_buyers": "rare_buyers",
 }
 
 

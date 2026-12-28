@@ -329,31 +329,33 @@ NAMES = {"x5": "X5", "lenta": "«Лента»", "megafon": "МегаФон (си
 COLORS = {"x5": P.SERIES[0], "lenta": P.SERIES[1], "megafon": P.SERIES[2]}
 
 
+REAL = {"x5": "X5", "lenta": "«Лента»"}
+
+
 def uplift(path) -> None:
-    """Held-out gain curves: model chosen on one half of customers, curve on the other half."""
-    held = read_table("uplift_heldout_curves")
+    """Gain curves of the frozen strategies on independent test customers."""
+    held = read_table("nested_curves")
     style()
     fig, ax = plt.subplots(figsize=SIZE)
     fig.subplots_adjust(left=0.11, right=0.97, top=0.78, bottom=0.17)
     ax.plot([0, 1], [0, 100], color=GRAY, lw=1.6, ls=(0, (4, 3)))
-    handles = []
-    for name, title in NAMES.items():
+    handles, at30 = [], {}
+    for name, title in REAL.items():
         c = held[held.dataset == name]
-        if c.empty:
-            continue
         color = COLORS[name]
         ax.fill_between(c.phi, 100 * c.ci_lo, 100 * c.ci_hi, color=color, alpha=0.15, lw=0)
-        y = 100 * c.ig_over_ate_median.to_numpy()
+        y = 100 * c.ig_over_ate.to_numpy()
         ax.plot(c.phi, y, color=color, lw=2.6)
-        y30 = float(np.interp(0.3, c.phi, y))
+        at30[name] = y30 = float(np.interp(0.3, c.phi, y))
         P._point(ax, 0.3, y30, color=color, size=10)
+        low = name == "lenta"
         ax.annotate(
             f"{P.ru_number(y30, 0)} %",
             (0.3, y30),
-            xytext=(10, -8) if name == "lenta" else (-10, 6),
+            xytext=(10, -8) if low else (-10, 6),
             textcoords="offset points",
-            ha="left" if name == "lenta" else "right",
-            va="top" if name == "lenta" else "bottom",
+            ha="left" if low else "right",
+            va="top" if low else "bottom",
             fontsize=12.5,
             weight="bold",
             bbox={"boxstyle": "round,pad=0.15", "fc": P.SURFACE, "ec": "none", "alpha": 0.9},
@@ -365,25 +367,21 @@ def uplift(path) -> None:
     ax.axvline(0.3, color=P.AXIS, lw=1.0, zorder=0)
     ax.text(0.31, 4, "30 % клиентов", color=P.INK_2, fontsize=11)
     ax.set_xlim(0, 1)
-    ax.set_ylim(0, None)
+    ax.set_ylim(-15, 130)
     ax.set_xlabel("доля клиентов, получивших рассылку (лучшие по модели)")
     ax.set_ylabel("% эффекта массовой рассылки")
     ax.xaxis.set_major_formatter(P.mpl.ticker.FuncFormatter(lambda x, _: f"{x * 100:.0f} %"))
     ax.grid(axis="x", visible=False)
-    at30 = {
-        name: P.ru_number(100 * np.interp(0.3, g.phi, g.ig_over_ate_median), 0)
-        for name, g in held.groupby("dataset")
-    }
     headline(
         fig,
         "X5: модель находит отзывчивых, «Лента»: нет",
-        f"30 % лучших дают {at30['x5']} % эффекта в X5 и {at30['lenta']} % в «Ленте» "
-        "(случайно — 30 %)",
+        f"30 % лучших дают {P.ru_number(at30['x5'], 0)} % эффекта в X5 и "
+        f"{P.ru_number(at30['lenta'], 0)} % в «Ленте» (случайно — 30 %)",
     )
     footnote(
         fig,
-        "Модель выбрана на одной половине клиентов, кривая — на другой; линия — медиана\n"
-        "100 делений, полоса — 95 % интервал (бутстреп по клиентам). МегаФон — синтетика.",
+        "Независимый тест: обучение 60 %, выбор модели 20 %, оценка 20 % клиентов, пять внешних\n"
+        "фолдов; полоса — 95 % интервал (бутстреп по клиентам теста).",
     )
     P._save(fig, path)
 
@@ -431,48 +429,143 @@ def deciles(path) -> None:
 
 
 def cost(path) -> None:
-    """Gain of targeting over the better of mass mailing and no mailing vs contact cost."""
-    c = read_table("uplift_cost")
+    """Gain over the better of mass mailing and no mailing vs contact cost, independent test."""
+    c = read_table("nested_cost")
     style()
-    fig, ax = plt.subplots(figsize=SIZE)
-    fig.subplots_adjust(left=0.12, right=0.97, top=0.78, bottom=0.17)
-    handles = []
-    for name, title in NAMES.items():
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 4.4) if BARE else (10, 5.6), sharey=True)
+    fig.subplots_adjust(
+        left=0.1, right=0.98, top=0.9 if BARE else 0.76, bottom=0.16 if BARE else 0.2, wspace=0.07
+    )
+    for ax, (name, title) in zip(axes, REAL.items(), strict=True):
         g = c[c.dataset == name]
         color = COLORS[name]
-        ax.fill_between(
-            g.c_over_ate, 100 * g.gain_ci_lo, 100 * g.gain_ci_hi, color=color, alpha=0.15, lw=0
-        )
-        ax.plot(g.c_over_ate, 100 * g.gain_median, color=color, lw=2.6)
-        handles.append(P.Line2D([], [], color=color, lw=2.6, label=title))
-    ax.axhline(0, color=P.INK, lw=0.9)
-    ax.axvline(1, color=P.AXIS, lw=1)
-    ax.text(
-        1.03,
-        70,
-        "дороже среднего\nэффекта: массовая\nв убыток",
-        color=P.INK_2,
-        fontsize=10.5,
-        va="top",
+        x = g.c_over_ate
+        ax.fill_between(x, 100 * g.band_lo, 100 * g.band_hi, color=color, alpha=0.12, lw=0)
+        ax.fill_between(x, 100 * g.ci_lo, 100 * g.ci_hi, color=color, alpha=0.25, lw=0)
+        ax.plot(x, 100 * g.gain, color=color, lw=2.6)
+        ax.axhline(0, color=P.INK, lw=0.9)
+        ax.axvline(1, color=P.AXIS, lw=1, zorder=0)
+        ax.set_title(title, loc="left")
+        ax.set_xlim(0, 1.5)
+        ax.set_ylim(-60, 60)
+        ax.grid(axis="x", visible=False)
+        P.ru_ticks(ax, "x")
+    axes[0].set_ylabel("выигрыш, % эффекта массовой рассылки")
+    fig.supxlabel(
+        "стоимость контакта / средний эффект рассылки", y=0.01 if BARE else 0.1, fontsize=12
     )
-    ax.set_xlim(0, 1.5)
-    ax.set_xlabel("стоимость контакта / средний эффект рассылки")
-    ax.set_ylabel("выигрыш, % эффекта массовой рассылки")
-    ax.legend(
-        handles=handles, loc="upper left", bbox_to_anchor=(0, 0.66), frameon=False, fontsize=12
-    )
-    ax.grid(axis="x", visible=False)
-    P.ru_ticks(ax, "x")
     headline(
         fig,
-        "X5: адресность окупается при дорогом контакте",
-        "Прирост прибыли от рассылки по модели против лучшего из «всем» и «никому»",
+        "Адресность окупается в X5 и только при дорогом контакте",
+        "Прибыль от рассылки по модели минус прибыль лучшего из правил «всем» и «никому»",
     )
     footnote(
         fig,
-        "Модель и охват выбраны на одной половине клиентов, прибыль — на другой; полоса — 95 %\n"
-        "интервал (бутстреп по клиентам). МегаФон — синтетика. Маржа и цена контакта не измерены.",
+        "Независимый тест. Тёмная полоса — 95 % интервал в каждой точке, светлая — одновременная "
+        "для всей кривой.",
     )
+    P._save(fig, path)
+
+
+def leak(path) -> None:
+    """Share of the effect at 30 % coverage for controlled feature sets (Lenta)."""
+    d = read_table("leak_experiment")
+    d = d[(d.dataset == "lenta") & (d.protocol == "independent")].set_index("experiment")
+    labels = {
+        "E1": "E1  все признаки",
+        "E2": "E2  без response_sms",
+        "E3": "E3  без response_viber",
+        "E4": "E4  без обоих",
+        "E5": "E5  E4 + слабая искусственная утечка",
+        "E6": "E6  E4 + сильная искусственная утечка",
+        "E7": "E7  оба признака перемешаны",
+        "E8": "E8  перемешаны внутри групп",
+    }
+    style()
+    fig, ax = plt.subplots(figsize=(8.2, 4.6) if BARE else (10, 5.8))
+    fig.subplots_adjust(
+        left=0.42, right=0.86, top=0.93 if BARE else 0.78, bottom=0.14 if BARE else 0.18
+    )
+    ax.axvline(30, color=GRAY, lw=1.6, ls=(0, (4, 3)), zorder=1)
+    ys = np.arange(len(labels))[::-1]
+    for y, code in zip(ys, labels, strict=True):
+        r = d.loc[code]
+        color = P.ORANGE if r.share_lo > 0.3 else BLUE
+        ax.plot([100 * r.share_lo, 100 * r.share_hi], [y, y], color=color, lw=2.6, zorder=2)
+        P._point(ax, 100 * r.share_at_30, y, color=color, size=10)
+        ax.text(1.02, y, P.ru_number(r.assignment_auc, 3), transform=ax.get_yaxis_transform(),
+                va="center", fontsize=12, color=P.INK_2)  # fmt: skip
+    ax.text(1.02, len(labels) - 0.35, "AUC группы", transform=ax.get_yaxis_transform(),
+            fontsize=11, color=P.MUTED, va="bottom")  # fmt: skip
+    ax.set_yticks(ys, labels.values())
+    ax.tick_params(axis="y", labelsize=12)
+    ax.set_ylim(-0.6, len(labels) - 0.4)
+    ax.set_xlabel("доля эффекта массовой рассылки на 30 % клиентов, %")
+    ax.grid(axis="y", visible=False)
+    headline(
+        fig,
+        "Ложный выигрыш появляется вместе с утечкой",
+        "«Лента», независимый тест; пунктир — случайный отбор, оранжевым — «выигрыш» выше него",
+    )
+    footnote(
+        fig, "Линия — 95 % интервал. AUC группы: насколько признаки угадывают получателя рассылки."
+    )
+    P._save(fig, path)
+
+
+def stages(path) -> None:
+    """Ablation B0-B6: share of the effect at 30 % coverage in X5 and Lenta."""
+    d = read_table("nested_ablation")
+    labels = {
+        "B0": "B0  случайный выбор",
+        "B1": "B1  лучшие по RFM",
+        "B1u": "B1u  RFM-сегменты по эффекту",
+        "B2": "B2  модель отклика",
+        "B3": "B3  uplift, все признаки",
+        "B4": "B4  + проверка признаков",
+        "B6": "B6  + независимый выбор",
+    }
+    style()
+    fig, axes = plt.subplots(1, 2, figsize=(8.2, 4.4) if BARE else (10, 5.6), sharey=True)
+    fig.subplots_adjust(
+        left=0.33, right=0.98, top=0.9 if BARE else 0.76, bottom=0.16 if BARE else 0.2, wspace=0.07
+    )
+    ys = np.arange(len(labels))[::-1]
+    for ax, (name, title) in zip(axes, REAL.items(), strict=True):
+        g = d[d.dataset == name].set_index("variant")
+        ax.axvline(30, color=GRAY, lw=1.6, ls=(0, (4, 3)), zorder=1)
+        for y, code in zip(ys, labels, strict=True):
+            r = g.loc[code]
+            color = BLUE if code == "B6" else GRAY
+            if name == "lenta" and code == "B3":
+                color = P.ORANGE
+            if code != "B0":
+                span = [100 * r.share_lo, 100 * r.share_hi]
+                ax.plot(span, [y, y], color=color, lw=2.6, zorder=2)
+            P._point(ax, 100 * r.share_at_30, y, color=color, size=10)
+            ax.annotate(
+                f"{P.ru_number(100 * r.share_at_30, 0)} %",
+                (100 * r.share_at_30, y),
+                xytext=(0, 8),
+                textcoords="offset points",
+                ha="center",
+                fontsize=11,
+            )
+        ax.set_title(title, loc="left")
+        ax.set_ylim(-0.6, len(labels) - 0.3)
+        ax.grid(axis="y", visible=False)
+    axes[0].set_yticks(ys, labels.values())
+    axes[0].tick_params(axis="y", labelsize=12)
+    fig.supxlabel(
+        "доля эффекта массовой рассылки на 30 % клиентов, %",
+        x=0.65, y=0.01 if BARE else 0.1, fontsize=12,
+    )  # fmt: skip
+    headline(
+        fig,
+        "Без проверки признаков «Лента» обещает выигрыш, которого нет",
+        "Вклад частей протокола; пунктир — случайный отбор",
+    )
+    footnote(fig, "Одни и те же обученные модели и клиенты теста; линия — 95 % интервал.")
     P._save(fig, path)
 
 
@@ -544,11 +637,12 @@ def protocol(path) -> None:
 
 def simple_rules(path) -> None:
     """Uplift model against the targeting rules that need no uplift model."""
-    d = read_table("h5_simple_rules")
+    d = read_table("nested_summary")
     rules = {
         "uplift_model": "Uplift-модель",
         "rare_buyers": "Редкие покупатели",
-        "unlikely_buyers": "Маловероятные\nпокупатели",
+        "rfm_uplift": "RFM-сегменты\nпо эффекту",
+        "response": "Модель отклика",
         "likely_buyers": "Вероятные\nпокупатели",
     }
     style()
@@ -562,21 +656,17 @@ def simple_rules(path) -> None:
     )
     ys = np.arange(len(rules))[::-1]
     for ax, name in zip(axes, ("x5", "lenta"), strict=True):
-        g = d[d.dataset == name].set_index("rule")
+        g = d[d.dataset == name].set_index("strategy")
         ax.axvline(30, color=GRAY, lw=1.6, ls=(0, (4, 3)), zorder=1)
         for y, rule in zip(ys, rules, strict=True):
-            if rule not in g.index:
-                ax.text(31.5, y, "не считалось", color=P.MUTED, fontsize=11, va="center")
-                continue
-            r = 100 * g.loc[rule, ["share_of_effect_at_30", "ci_lo", "ci_hi"]].astype(float)
+            r = 100 * g.loc[rule, ["share_at_30", "share_lo", "share_hi"]].astype(float)
             color = BLUE if rule == "uplift_model" else GRAY
-            ax.plot([r.ci_lo, r.ci_hi], [y, y], color=color, lw=2.6, zorder=2)
-            P._point(ax, r.share_of_effect_at_30, y, color=color, size=11)
-            ax.annotate(f"{P.ru_number(r.share_of_effect_at_30, 0)} %",
-                        (r.share_of_effect_at_30, y), xytext=(0, 9), textcoords="offset points",
+            ax.plot([r.share_lo, r.share_hi], [y, y], color=color, lw=2.6, zorder=2)
+            P._point(ax, r.share_at_30, y, color=color, size=11)
+            ax.annotate(f"{P.ru_number(r.share_at_30, 0)} %",
+                        (r.share_at_30, y), xytext=(0, 9), textcoords="offset points",
                         ha="center", fontsize=12)  # fmt: skip
         ax.set_title(P.DATASET_TITLES[name], loc="left")
-        ax.set_xlim(0, 75)
         ax.set_ylim(-0.6, len(rules) - 0.4)
         ax.set_xticks([0, 30, 60], ["0 %", "30 %", "60 %"])
         ax.grid(axis="y", visible=False)
@@ -593,8 +683,7 @@ def simple_rules(path) -> None:
     )
     footnote(
         fig,
-        "Модель выбрана на одной половине клиентов, эффект измерен на другой; линия — "
-        "95 % интервал (бутстреп по клиентам).",
+        "Независимый тест; линия — 95 % интервал (бутстреп по клиентам теста).",
     )
     P._save(fig, path)
 
@@ -610,6 +699,8 @@ def main() -> None:
         cost(out / "summary_cost.png")
         protocol(out / "summary_protocol.png")
         simple_rules(out / "summary_rules.png")
+        leak(out / "summary_leak.png")
+        stages(out / "summary_stages.png")
         global BARE
         BARE = True
         uplift(out / "paper_uplift.png")
@@ -617,6 +708,8 @@ def main() -> None:
         cost(out / "paper_cost.png")
         protocol(out / "paper_protocol.png")
         simple_rules(out / "paper_rules.png")
+        leak(out / "paper_leak.png")
+        stages(out / "paper_stages.png")
         BARE = False
     print("summary figures ->", out)
 

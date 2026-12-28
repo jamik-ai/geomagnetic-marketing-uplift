@@ -39,7 +39,6 @@ analyze:  ## Оценки -> reports/results (закрытые банковск�
 	$(PY) scripts/14_h5_uplift_x5.py
 	$(PY) scripts/15_h5_replication.py
 	$(PY) scripts/24_uplift_targeting.py
-	$(PY) scripts/25_simple_rules.py
 	$(PY) scripts/26_protocol_simulation.py
 	$(PY) scripts/27_protocol_real.py
 	$(PY) scripts/28_generic_ml_retrained.py

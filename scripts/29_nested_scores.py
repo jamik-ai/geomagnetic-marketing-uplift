@@ -44,6 +44,12 @@ def nested_folds(
             audit=audit_features if features == "audited" else None,
             cache_dir=get_paths().interim / "nested" / name / features,
         )
+        # fewest receipts first, no model at all; ties are broken at random
+        rng = np.random.default_rng([seed, fold, 25])
+        for part in ("val", "test"):
+            receipts = rfm.f.to_numpy(float)[scores[part]]
+            scores[f"{part}/rare_buyers"] = -(receipts + rng.random(len(receipts)))
+        scores["seconds/rare_buyers"] = np.array(0.0)
         out.append(scores)
         print(
             f"{name}/{features} seed {seed} fold {fold}: {time.perf_counter() - start:.0f} s",
