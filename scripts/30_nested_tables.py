@@ -153,24 +153,25 @@ def _methods(ev: NestedEvaluation, rule: str) -> list[tuple[dict, str]]:
 
 
 def repeats(cfg: dict) -> pd.DataFrame:
-    """X5 with other random divisions into train, validation and test: new models every time."""
+    """Other random divisions into train, validation and test: new models every time."""
     rows = []
-    for seed in range(cfg["uplift"]["nested"]["repeats"]):
-        folds, t, y = nested_folds("x5", "clean", seed)
-        ev = NestedEvaluation(folds, t, y)
-        point = ev.run({"uplift_model": ev.strategy()}, 0)["uplift_model"]["point"]
-        gain = point["gain"]
-        rows.append(
-            {
-                "dataset": "x5",
-                "seed": seed,
-                "chosen": "/".join(ev.chosen),
-                "qini": point["qini"],
-                "share_at_30": point["share"][AT30],
-                "break_even": break_even(COSTS, gain),
-                **{f"gain_at_{c}": gain[np.argmin(np.abs(COSTS - c))] for c in (0.5, 0.8, 1.0)},
-            }
-        )
+    for name, times in cfg["uplift"]["nested"]["repeats"].items():
+        for seed in range(times):
+            folds, t, y = nested_folds(name, "clean", seed)
+            ev = NestedEvaluation(folds, t, y)
+            point = ev.run({"uplift_model": ev.strategy()}, 0)["uplift_model"]["point"]
+            gain = point["gain"]
+            rows.append(
+                {
+                    "dataset": name,
+                    "seed": seed,
+                    "chosen": "/".join(ev.chosen),
+                    "qini": point["qini"],
+                    "share_at_30": point["share"][AT30],
+                    "break_even": break_even(COSTS, gain),
+                    **{f"gain_at_{c}": gain[np.argmin(np.abs(COSTS - c))] for c in (0.5, 0.8, 1.0)},
+                }
+            )
     return pd.DataFrame(rows)
 
 
