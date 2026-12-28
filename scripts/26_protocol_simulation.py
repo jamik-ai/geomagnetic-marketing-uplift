@@ -119,7 +119,7 @@ def draw(
 def replicate(task: tuple[str, float, int, int]) -> pd.DataFrame:
     scenario, strength, n, rep = task
     x, t, y = draw(scenario, strength, n, rep)
-    dropped = audit_features(x, t)
+    dropped = audit_features(x, t, missing=False)  # the simulated leak is in the values
     raw = claims(fast_scores(x, t, y, rep), t, y, seed=rep).assign(audit=False)
     if dropped:
         clean = fast_scores(x.drop(columns=dropped), t, y, rep)

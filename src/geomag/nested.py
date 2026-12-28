@@ -79,7 +79,7 @@ def fold_scores(
     cache = None
     if cache_dir is not None:
         tag = scores_fingerprint(x, params, t, y, OUTER, seed)
-        rule = "audit" if audit else "plain"
+        rule = "audit2" if audit else "plain"  # 2: missing values are audited too
         cache = Path(cache_dir) / f"nested_{rule}_seed{seed}_fold{fold}_{tag}.npz"
         if cache.exists():
             return dict(np.load(cache))

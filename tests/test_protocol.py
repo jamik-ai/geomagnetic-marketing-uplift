@@ -26,6 +26,15 @@ def test_audit_keeps_randomised_features_and_drops_a_leak(experiment):
     assert audit_features(x.assign(leak=x.f0 + 0.3 * t), t) == ["leak"]
 
 
+def test_audit_finds_a_leak_in_missing_values():
+    rng = np.random.default_rng(3)
+    t = rng.integers(0, 2, 5000)
+    lag = pd.Series(rng.normal(size=5000)).where(rng.random(5000) > 0.2 + 0.2 * t)
+    x = pd.DataFrame({"lag": lag, "clean": rng.normal(size=5000)})
+    assert audit_features(x, t, missing=False) == []
+    assert audit_features(x, t) == ["lag"]
+
+
 def test_gain_matches_direct_calculation(experiment):
     x, t, y, _ = experiment
     score = x.f0.to_numpy()

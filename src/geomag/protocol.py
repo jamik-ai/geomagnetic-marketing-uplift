@@ -26,11 +26,23 @@ from scipy.stats import norm
 from geomag.uplift import balance_table
 
 
-def audit_features(x: pd.DataFrame, t: np.ndarray, alpha: float = 0.01) -> list[str]:
-    """Features whose arm difference is significant after a Bonferroni correction."""
-    table = balance_table(x, t)
+def audit_features(
+    x: pd.DataFrame, t: np.ndarray, alpha: float = 0.01, missing: bool = True
+) -> list[str]:
+    """Features whose mean or share of missing values differs between the arms.
+
+    The Bonferroni correction covers all tests. A leak may sit in the missing values alone: in X5
+    late redemption dates change who has a date at all, while the mean date stays balanced.
+    """
+    tables = [balance_table(x, t)]
+    if missing:
+        flags = x.isna()
+        flags = flags.loc[:, flags.any()].astype("float32")
+        tables.append(balance_table(flags, t))
+    table = pd.concat(tables, ignore_index=True)
     critical = norm.isf(alpha / (2 * max(len(table), 1)))
-    return table.feature[table.z.abs() > critical].tolist()
+    flagged = set(table.feature[table.z.abs() > critical]) if len(table) else set()
+    return [c for c in x.columns if c in flagged]
 
 
 class RankedArms:

@@ -36,7 +36,7 @@ def load(name: str, features: str, cfg: dict):
     if features != "all":
         x = model_features(x, cfg["uplift"][name])
     if features == "audited":
-        x = x.drop(columns=audit_features(x, t))
+        x = x.drop(columns=audit_features(x, t, missing=False))
     return x, t, y
 
 
