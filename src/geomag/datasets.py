@@ -224,6 +224,24 @@ def lenta_data() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
     return x, t, y
 
 
+def lenta_compact() -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
+    """Lenta with float32 features from a saved copy.
+
+    Any other type (also the category of ``gender``, here a numeric code) makes LightGBM copy the
+    whole table as float64, and training on 687 thousand customers no longer fits in 4 GB.
+    """
+    path = get_paths().interim / "lenta_float32.parquet"
+    if not path.exists():
+        x, t, y = lenta_data()
+        for col in x.select_dtypes("category").columns:
+            x[col] = x[col].cat.codes.replace(-1, np.nan)
+        x = x.astype("float32")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        x.assign(_t=t, _y=y).to_parquet(path, index=False)
+    x = pd.read_parquet(path)
+    return x, x.pop("_t").to_numpy(), x.pop("_y").to_numpy()
+
+
 LEAK_BASE = 0.3  # share of customers with the artificial flag "responded to campaigns"
 LEAK_STRENGTH = {"weak": 0.02, "strong": 0.2}  # share of mailed customers whose flag is updated
 LATE_COLUMNS = {
@@ -240,7 +258,6 @@ FEATURE_SETS = {
         "weak",
         "strong",
         "shuffled",
-        "shuffled_within",
         "audited",
     ),
 }
@@ -254,16 +271,15 @@ def leak_experiment(
     ``all``: published features (X5: first redemptions up to Nov 2019); ``no_sms``, ``no_viber``,
     ``clean``: without one or all suspicious features (X5: redemptions after the purchase history
     are unknown); ``weak``, ``strong``: ``clean`` plus a flag updated for a share of the mailed
-    customers; ``shuffled``: suspicious features permuted over all customers; ``shuffled_within``:
-    permuted inside the arms, which keeps their link with the assignment and destroys the link with
-    everything else. ``audited`` is ``all``; the audit itself runs on training customers.
+    customers; ``shuffled``: suspicious features permuted over all customers. ``audited`` is
+    ``all``; the audit itself runs on training customers.
     """
     late = LATE_COLUMNS[name]
     clean = features in ("clean", "weak", "strong")
     if name == "x5":
         x, t, y = x5_uplift_data(late_redemptions=not clean)
     else:
-        x, t, y = lenta_data()
+        x, t, y = lenta_compact()
     rng = np.random.default_rng([seed, 41])
     if name == "lenta" and features != "all":
         drop = {"no_sms": late[:1], "no_viber": late[1:]}.get(features, late if clean else [])
@@ -272,11 +288,8 @@ def leak_experiment(
         flag = rng.random(len(t)) < LEAK_BASE
         updated = (t == 1) & (rng.random(len(t)) < LEAK_STRENGTH[features])
         x["campaign_flag"] = (flag | updated).astype("float32")
-    if features.startswith("shuffled"):
-        order = np.arange(len(t))
-        groups = [t == 0, t == 1] if features == "shuffled_within" else [np.ones(len(t), bool)]
-        for g in groups:
-            order[g] = rng.permutation(np.flatnonzero(g))
+    if features == "shuffled":
+        order = rng.permutation(len(t))
         for col in late:
             x[col] = x[col].to_numpy()[order]
     return x, t, y

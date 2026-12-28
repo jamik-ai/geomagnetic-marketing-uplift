@@ -167,7 +167,7 @@ def fit_learners(
 
     e = t.mean()
     m, sec = {}, {}
-    m["s"] = lgb.LGBMClassifier(**params).fit(x.assign(t=t), y)
+    m["s"] = lgb.LGBMClassifier(**params).fit(x.assign(t=t.astype("float32")), y)
     sec["S-learner"] = lap()
     m["m1"] = lgb.LGBMClassifier(**params).fit(x[t == 1], y[t == 1])
     sec["response"] = lap()
@@ -362,7 +362,7 @@ def run_experiment(
     on_fold: Callable[[int], None] | None = None,
     cache_dir: Path | None = None,
 ) -> dict[str, pd.DataFrame]:
-    """Полный протокол H5 для одного эксперимента.
+    """Прежний протокол (повторные деления) для одного эксперимента.
 
     ``section`` — раздел ``[uplift.<name>]`` конфигурации. Возвращает таблицы: сводка эксперимента,
     баланс признаков, качество ранжирования, парные разности Qini, прибыль при повторных делениях и

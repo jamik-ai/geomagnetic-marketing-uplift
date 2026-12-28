@@ -1,13 +1,12 @@
 """H3 and the ablation: what a leak of the assignment does and what each part of the protocol adds.
 
-Leak experiment (E1-E8), real mailings with controlled feature sets:
+Leak experiment (E1-E7), real mailings with controlled feature sets:
 
 * E1 published features; E2, E3 without one suspicious feature; E4 without both;
 * E5, E6: E4 plus an artificial flag weakly or strongly related to the assignment;
-* E7: suspicious features permuted over all customers; E8: permuted inside the arms, so only their
-  link with the assignment is left.
+* E7: suspicious features permuted over all customers.
 
-X5 has one source of leak (first redemptions after the mailing), hence no E2, E3 and E8.
+X5 has one source of leak (first redemptions after the mailing), hence no E2 and E3.
 
 Ablation (B0-B6), the same trained models and test customers in every row:
 
@@ -49,7 +48,6 @@ CODES = {
     "weak": "E5",
     "strong": "E6",
     "shuffled": "E7",
-    "shuffled_within": "E8",
 }
 SHOWN_COSTS = (0.5, 0.8, 1.0, 1.25)
 
