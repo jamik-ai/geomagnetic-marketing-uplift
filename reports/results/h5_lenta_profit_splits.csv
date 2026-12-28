@@ -1,4 +1,4 @@
-dataset,c_over_m,c_over_ate,n_splits,gain_median,gain_p05,gain_p95,share_positive,most_chosen_model,most_chosen_share,gain_ci_lo,gain_ci_hi
-lenta,0.00189,0.25,100,-2e-05,-0.00095,0.0,0.02,S-learner,0.72,-0.00271,0.0003
-lenta,0.00377,0.5,100,-0.00011,-0.00138,5e-05,0.08,S-learner,0.72,-0.0029,0.00038
-lenta,0.00755,1.0,100,0.00058,-0.00058,0.00154,0.75,S-learner,0.72,-0.00158,0.0025
+dataset,baseline,c_over_m,c_over_ate,n_splits,gain_median,gain_p05,gain_p95,share_positive,most_chosen_model,most_chosen_share,gain_ci_lo,gain_ci_hi
+lenta,best,0.00189,0.25,100,0.0,-0.00058,0.00017,0.33,S-learner,0.69,-0.00081,0.00014
+lenta,best,0.00377,0.5,100,-3e-05,-0.00103,0.00019,0.3,S-learner,0.69,-0.00123,6e-05
+lenta,best,0.00755,1.0,100,0.00053,-0.00025,0.00118,0.86,S-learner,0.69,-0.0003,0.00146

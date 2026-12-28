@@ -1,0 +1,16 @@
+dataset,model_a,model_b,delta_qini,ci_lo,ci_hi,p,p_holm
+megafon,T-learner,R-learner,0.00233,0.0007,0.00405,0.01099,0.02199
+megafon,T-learner,DR-learner,0.00317,0.00156,0.00489,0.001,0.01499
+megafon,T-learner,X-learner,0.00546,0.00408,0.00686,0.001,0.01499
+megafon,T-learner,Class-transform,0.00866,0.00684,0.01045,0.001,0.01499
+megafon,T-learner,S-learner,0.01281,0.01081,0.0147,0.001,0.01499
+megafon,R-learner,DR-learner,0.00084,8e-05,0.00154,0.02499,0.02499
+megafon,R-learner,X-learner,0.00313,0.00211,0.00405,0.001,0.01499
+megafon,R-learner,Class-transform,0.00633,0.0053,0.00742,0.001,0.01499
+megafon,R-learner,S-learner,0.01048,0.00881,0.01207,0.001,0.01499
+megafon,DR-learner,X-learner,0.00229,0.0013,0.00322,0.001,0.01499
+megafon,DR-learner,Class-transform,0.00549,0.00449,0.00654,0.001,0.01499
+megafon,DR-learner,S-learner,0.00964,0.00803,0.01109,0.001,0.01499
+megafon,X-learner,Class-transform,0.00319,0.00207,0.00438,0.001,0.01499
+megafon,X-learner,S-learner,0.00735,0.00579,0.00877,0.001,0.01499
+megafon,Class-transform,S-learner,0.00415,0.00242,0.00574,0.001,0.01499

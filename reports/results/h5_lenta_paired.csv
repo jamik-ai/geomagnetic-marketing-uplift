@@ -1,0 +1,16 @@
+dataset,model_a,model_b,delta_qini,ci_lo,ci_hi,p,p_holm
+lenta,S-learner,X-learner,0.00296,-0.00444,0.00996,0.42879,1.0
+lenta,S-learner,R-learner,0.00379,-0.00391,0.011,0.32984,1.0
+lenta,S-learner,Class-transform,0.00537,-0.00229,0.01273,0.15792,1.0
+lenta,S-learner,T-learner,0.00559,-0.00188,0.01249,0.13993,1.0
+lenta,S-learner,DR-learner,0.00696,-0.00055,0.01431,0.07596,1.0
+lenta,X-learner,R-learner,0.00083,-0.00609,0.00773,0.84958,1.0
+lenta,X-learner,Class-transform,0.00241,-0.00451,0.00941,0.52074,1.0
+lenta,X-learner,T-learner,0.00263,-0.00454,0.00958,0.47876,1.0
+lenta,X-learner,DR-learner,0.004,-0.00307,0.01126,0.27286,1.0
+lenta,R-learner,Class-transform,0.00158,-0.00548,0.00884,0.62869,1.0
+lenta,R-learner,T-learner,0.0018,-0.0056,0.00925,0.6067,1.0
+lenta,R-learner,DR-learner,0.00317,-0.0037,0.00974,0.32284,1.0
+lenta,Class-transform,T-learner,0.00022,-0.0072,0.00726,0.96852,1.0
+lenta,Class-transform,DR-learner,0.00159,-0.00554,0.00905,0.67366,1.0
+lenta,T-learner,DR-learner,0.00137,-0.00573,0.00867,0.73463,1.0
