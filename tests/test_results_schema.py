@@ -161,6 +161,8 @@ for experiment in ("x5", "lenta", "megafon"):
         "ig_100",
     ]
     SCHEMA[f"h5_{experiment}_paired"] = ["model_a", "model_b", "delta_qini", "ci_lo", "p_holm"]
+    SCHEMA[f"h5_{experiment}_curves"] = ["dataset", "model", "phi", "ig_over_ate"]
+    SCHEMA[f"h5_{experiment}_balance"] = ["feature", "std_diff", "z", "used"]
     SCHEMA[f"h5_{experiment}_profit_splits"] = [
         "dataset",
         "c_over_m",
