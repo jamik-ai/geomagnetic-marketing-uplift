@@ -1,4 +1,4 @@
-"""H5: uplift-таргетинг на рандомизированном эксперименте X5 RetailHero (200 039 клиентов).
+"""H1–H2, прежний протокол: uplift-таргетинг на рандомизированном эксперименте X5 RetailHero.
 
 Результаты: reports/results/h5_x5_{summary,balance,ranking,paired,profit_splits,curves}.csv
 """

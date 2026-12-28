@@ -40,15 +40,20 @@ pip install -r requirements-lock.txt && pip install -e . --no-deps
 | 20 | `20_ablation_controls.py` | ряды X5, Kion, M5, банк | `ablation_controls.csv` | ≈ 2 мин |
 | 23 | `23_kion_density.py` | ряд Kion | `kion_density.csv`, `kion_sensitivity.csv`, `kion_outcomes.csv`, `summary_kion.png` | ≈ 3 мин |
 | 24 | `24_uplift_targeting.py` | кэш out-of-fold прогнозов из шагов 14–15 | `uplift_heldout_curves.csv`, `uplift_deciles.csv`, `uplift_cost.csv`, `uplift_profile.csv` | ≈ 10 мин |
-| 25 | `25_simple_rules.py` | кэш прогнозов из шагов 14–15 | `h5_simple_rules.csv` (модель против простых правил) | ≈ 5 мин |
 | 26 | `26_protocol_simulation.py` | контрольная группа X5 | `protocol_simulation.csv` (ложные и верные находки протоколов) | ≈ 2,5 ч |
 | 27 | `27_protocol_real.py` | X5, «Лента» | `protocol_real.csv` (протокол и его части на реальных данных) | ≈ 1,5 ч |
 | 28 | `28_generic_ml_retrained.py` | контрольная группа X5 (файл шага 26) | `generic_ml_retrained.csv` (Generic ML с обучением моделей на каждом делении) | ≈ 1 ч |
+| 29 | `29_nested_scores.py` | X5, «Лента» | прогнозы независимого теста (60/20/20) в `data/interim/nested/` | X5 ≈ 15 мин, «Лента» ≈ 3 ч** |
+| 30 | `30_nested_tables.py` | прогнозы шага 29 | `nested_{summary,curves,cost,threshold,repeats}.csv` | ≈ 20 мин |
+| 31 | `31_leak_and_ablation.py` | прогнозы шага 29 | `leak_experiment.csv`, `nested_ablation.csv` | ≈ 40 мин |
+| 32 | `32_lenta_balance.py` | X5, «Лента» | `lenta_balance_tests.csv`, `lenta_ate_sensitivity.csv` | ≈ 30 мин |
+| 33 | `33_kp_thresholds.py` | ряды (+ банк) | `kp_thresholds.csv` | секунды |
+| 34 | `34_retrain_bootstrap.py` | X5 | `nested_retrained.csv` | ≈ 40 мин |
 | 17 | `17_make_figures.py` | результаты | `reports/figures/*.png` | секунды |
 | 21 | `21_summary_figures.py` | таблицы результатов | `figures/summary_*.png` (итоговые графики для слайдов) | секунды |
 | 22 | `22_build_presentation.py` | шаблон ИТМО, результаты, рисунки | `presentation/presentation.pptx` (+ PDF) | секунды |
 
-\* 4 ядра CPU. Всё сразу: `make data prepare analyze figures` (банковские шаги пропускаются, если нет данных; в таблицах, где есть и банковские, и открытые
+\* 4 ядра CPU. \*\* шаги 29–34 — на 2 ядрах и 4 ГБ памяти; «Ленту» можно считать по одному фолду: `--dataset lenta --features clean --fold 0`. Всё сразу: `make data prepare analyze figures` (банковские шаги пропускаются, если нет данных; в таблицах, где есть и банковские, и открытые
 ряды — `h3_noaa_*`, `power_*` — банковские строки прежнего расчёта сохраняются).
 
 ## Проверка, что результаты воспроизводятся
@@ -58,9 +63,11 @@ make prepare                  # суточные ряды
 make reproduce                # пересчёт в reports/results_repro и сравнение с закоммиченными таблицами
 ```
 
-`scripts/compare_results.py` сравнивает таблицы: детерминированные столбцы — с относительной точностью $10^{-6}$,
-p-значения рандомизационных тестов — с допуском 0,02 (метод Монте-Карло), метрики LightGBM — с допуском $2\cdot10^{-3}$
-(результаты бустинга могут слегка зависеть от платформы и числа потоков).
+`scripts/compare_results.py` требует, чтобы были созданы все обязательные таблицы: отсутствующая или пустая таблица, другой набор
+столбцов, пропавшая строка или новый пропуск — ошибка. Числа сверяются с допусками: детерминированные столбцы — $10^{-6}$ относительно,
+p-значения рандомизационных тестов — 0,02, метрики LightGBM — $2\cdot10^{-3}$. В конце печатается доля воспроизведённых величин. Банковские
+таблицы проверяются отдельно (`--bank`), потому что закрытых данных у проверяющего нет; все публичные таблицы, включая прогноз ×
+факт (12), внимание (13) и мощность (16), считаются без них.
 
 Все случайные процессы имеют фиксированное зерно (`seed = 0` в `configs/study.toml`), порядок обращений к
 генератору в uplift-модуле фиксирован.

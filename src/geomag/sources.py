@@ -86,7 +86,7 @@ SOURCES: tuple[Source, ...] = (
         "public",
         "wikipedia/",
         "https://wikimedia.org/api/rest_v1/",
-        "Суточные просмотры пользователями (user agent) двух статей.",
+        "Суточные просмотры (user agent): основная статья, 4 плацебо и 12 контрольных.",
     ),
     Source(
         "x5",

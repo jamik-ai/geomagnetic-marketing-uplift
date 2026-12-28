@@ -1,4 +1,4 @@
-"""H5 in depth: who responds to the mailing, whom it harms, and when targeting pays.
+"""Repeated splits (earlier protocol): who responds to the mailing and when targeting pays.
 
 Uses the out-of-fold uplift scores cached by scripts 14/15 (run them, or their ``--fold`` mode,
 first) with the usual protocol: over ``N_SPLITS`` random splits the best learner and the coverage
