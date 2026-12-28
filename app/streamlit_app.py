@@ -13,16 +13,17 @@ import streamlit as st
 
 from geomag.io import read_table
 from geomag.paths import get_paths
-from geomag.plotting import BLUE, INK_2, LEARNER_COLORS, LEARNER_LABELS, MUTED, ORANGE, ru_number
+from geomag.plotting import BLUE, INK_2, MUTED, ORANGE, ru_number
 
-st.set_page_config(page_title="Геомагнитная активность и потребление", layout="wide")
+st.set_page_config(page_title="Персонализация рассылок и геомагнитный контекст", layout="wide")
 
 PAGES = [
     "Обзор",
-    "H1–H2: эффект бури",
-    "H3: прогноз и внимание",
+    "H1–H2: кому писать и когда это окупается",
+    "H3: утечка и абляция",
+    "H4: активные дни и потребление",
+    "H4: прогноз и внимание",
     "H4: сегменты клиентов",
-    "H5: uplift-таргетинг",
     "Мощность и надёжность",
     "Данные и воспроизводимость",
 ]
@@ -30,33 +31,23 @@ VERDICTS = pd.DataFrame(
     [
         (
             "H1",
-            "Эффект бури сохраняется после контроля календаря, погоды и COVID",
-            "Не подтверждена: банк +0,9 % (p = 0,12), X5 и Walmart ≈ 0; время просмотра Kion p = 0,036, с поправкой Холма 0,14",
+            "Uplift-модели позволяют выделить группы клиентов с различным средним эффектом рассылки",
+            "Подтверждена на X5; на «Ленте» не доказано",
         ),
         (
             "H2",
-            "Замещение офлайн → онлайн в дни бурь",
-            "Не подтверждена: разность каналов в банке −0,4 %, 95 % интервал [−2,7; 1,9]",
+            "Экономическое преимущество персонализации зависит от стоимости контакта и распределения индивидуальных эффектов",
+            "Подтверждена на X5: персонализация выгодна только при дорогом контакте",
         ),
         (
-            "H3a",
-            "Публичный прогноз бури повышает внимание к ней (разведочная)",
-            "Подтверждена: +11,9 % просмотров статьи за 10 п.п. вероятности, у плацебо-статьи +2,4 %",
-        ),
-        (
-            "H3b",
-            "Эффект ожидания отличим от физиологии (прогноз × факт)",
-            "Не подтверждена: p ≥ 0,16",
+            "H3",
+            "Признаки, связанные с назначением воздействия, могут завышать оценку качества uplift-моделей",
+            "Подтверждена: «Лента» и симуляция с нулевой выгодой",
         ),
         (
             "H4",
-            "Неоднородность отклика по сегментам",
-            "Не подтверждена: в банке p = 0,31 и 0,73; на X5 одна разница из двух (p = 0,043) не проходит поправку",
-        ),
-        (
-            "H5",
-            "Uplift-таргетинг эффективнее массовой рассылки",
-            "Частично: на X5 окупается только при дорогом контакте; на «Ленте» не подтверждена; МегаФон — синтетика",
+            "Геомагнитная активность и её публичный прогноз содержат дополнительную информацию о потребительском поведении (разведочная)",
+            "Только о внимании; связи с объёмом покупок, каналом и различий между клиентами не обнаружено",
         ),
     ],
     columns=["Гипотеза", "Формулировка", "Итог"],
@@ -97,73 +88,65 @@ def forest(df: pd.DataFrame, label: str = "label") -> alt.Chart:
     return (zero + rule + point).properties(height=36 * len(df) + 40)
 
 
+def percent(value: float, digits: int = 0, sign: str = "") -> str:
+    return f"{100 * value:{sign}.{digits}f} %".replace(".", ",")
+
+
 def overview() -> None:
-    st.title("Геомагнитная активность и потребительское поведение")
+    st.title("Методы персонализации маркетинговых коммуникаций")
     st.caption(
-        "Причинный анализ офлайн- и онлайн-потребления · банк, X5 RetailHero, MTS Kion · uplift-таргетинг"
-    )
-    bank, series = table("bank_h1_h2"), table("h1_series")
-    perm = table("h1_perm_beta0").set_index("source")
-    profit = table("h5_x5_profit_splits")
-    all_ops = bank[(bank.outcome == "ln_tx[all]") & (bank.lags == 0)].iloc[0]
-    x5 = series[
-        (series.source == "X5")
-        & (series.outcome == "ln_receipts")
-        & (series.spec == "(2) +weather")
-        & (series.lags == 0)
-    ].iloc[0]
-    kion = series[
-        (series.source == "Kion")
-        & (series.outcome == "ln_hours")
-        & (series.spec == "(2) +weather")
-        & (series.lags == 0)
-    ].iloc[0]
-    best = profit.sort_values("c_over_ate").iloc[-1]
-    cols = st.columns(4)
-    cols[0].metric(
-        "Банк: число операций в дни бурь",
-        f"{all_ops.beta_pct:+.1f} %".replace(".", ","),
-        f"p (перест.) = {ru_number(all_ops.p_perm, 3)}",
-        delta_color="off",
-        delta_arrow="off",
-    )
-    cols[1].metric(
-        "X5: число чеков",
-        f"{x5.b0_pct:+.1f} %".replace(".", ","),
-        f"p (перест.) = {ru_number(perm.loc['X5', 'p_perm'], 3)}",
-        delta_color="off",
-        delta_arrow="off",
-    )
-    cols[2].metric(
-        "Kion: время просмотра",
-        f"{kion.b0_pct:+.1f} %".replace(".", ","),
-        f"p (перест.) = {ru_number(perm.loc['Kion hours', 'p_perm'], 3)}",
-        delta_color="off",
-        delta_arrow="off",
-    )
-    cols[3].metric(
-        "Uplift на X5: прирост прибыли",
-        f"{best.gain_median:.4f} m".replace(".", ","),
-        f"при c/τ̄ = {ru_number(best.c_over_ate, 2)}; 95 % ДИ [{ru_number(best.gain_ci_lo, 4)}; "
-        f"{ru_number(best.gain_ci_hi, 4)}]",
-        delta_color="off",
-        delta_arrow="off",
+        "и исследование геомагнитной активности как контекстного фактора потребительского поведения"
     )
     st.markdown(
-        "Эффект бурь на потребление **не обнаружен**: оценки в банке, X5 и Walmart неотличимы от нуля, замещения офлайн → онлайн нет. Единственная положительная оценка — время "
-        "просмотра в Kion, и она не проходит поправку на множественность. **Адресная рассылка** по модели uplift на X5 "
-        "выигрывает у массовой, только когда контакт стоит почти столько же, сколько приносит в среднем; на «Ленте» "
-        "выигрыша нет, а набор МегаФона синтетический и служит проверкой методов."
+        "**RQ1.** В каких условиях персонализация аудитории обеспечивает экономическое преимущество "
+        "перед массовой рассылкой?  \n"
+        "**RQ2 (разведочный).** Содержит ли геомагнитная активность и её публичный прогноз "
+        "дополнительную информацию о потребительском поведении, которая позволяет рассматривать их "
+        "как перспективные контекстные признаки?"
     )
-    figure("fig_forest_h1_h2.png")
+    model = table("nested_summary").set_index(["dataset", "strategy"]).loc[("x5", "uplift_model")]
+    limit = table("nested_threshold").set_index(["dataset", "strategy"]).loc[("x5", "uplift_model")]
+    leak = table("leak_experiment").set_index(["dataset", "experiment", "protocol"])
+    leaked = leak.loc[("lenta", "E1", "independent")]
+    clean = leak.loc[("lenta", "E4", "independent")]
+    attention = table("attention_placebo").set_index("article").loc["Геомагнитная буря"]
+    notes = [
+        (
+            "X5: эффект на 30 % клиентов",
+            percent(model.share_at_30),
+            f"95 % ДИ [{percent(model.share_lo)}; {percent(model.share_hi)}]",
+        ),
+        (
+            "X5: порог стоимости контакта",
+            f"{ru_number(limit.break_even, 2)} τ̄",
+            f"95 % ДИ [{ru_number(limit.break_even_lo, 2)}; {ru_number(limit.break_even_hi, 2)}]",
+        ),
+        (
+            "«Лента»: с утечкой и без неё",
+            f"{percent(leaked.share_at_30)} → {percent(clean.share_at_30)}",
+            "доля эффекта на 30 % клиентов",
+        ),
+        (
+            "Просмотры на 10 п.п. прогноза",
+            percent(attention.forecast_pct / 100, 1, "+"),
+            "статья «Геомагнитная буря»",
+        ),
+    ]
+    for col, (label, value, note) in zip(st.columns(4), notes, strict=True):
+        col.metric(label, value, note, delta_color="off", delta_arrow="off")
     st.subheader("Гипотезы и итоги")
     st.dataframe(VERDICTS, hide_index=True, width="stretch")
+    st.info(
+        "Меняет ли геомагнитная активность сам эффект рассылки, по этим данным проверить нельзя: "
+        "даты отправки в экспериментах неизвестны."
+    )
+    figure("summary_stages.png")
 
 
 def effects() -> None:
-    st.header("H1–H2: эффект геомагнитной бури на потребление")
+    st.header("H4: активные дни и потребление")
     st.markdown(
-        "Эффект в день бури (Kp ≥ 4) при контроле календаря, погоды, локдауна и тренда; "
+        "Отличие активного дня (Kp ≥ 4) от спокойного при контроле календаря, погоды, локдауна и тренда; "
         "интервал — оценка ± 1,96 SD перестановочного распределения."
     )
     power = table("power_summary")
@@ -212,7 +195,7 @@ def effects() -> None:
     e = ev[ev.source == name].assign(
         lo=lambda x: x.beta_pct - 1.96 * x.se_pct, hi=lambda x: x.beta_pct + 1.96 * x.se_pct
     )
-    base = alt.Chart(e).encode(x=alt.X("k:O", title="дни относительно бури"))
+    base = alt.Chart(e).encode(x=alt.X("k:O", title="дни относительно активного дня"))
     chart = (
         alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=INK_2).encode(y="y:Q")
         + base.mark_rule(color=BLUE, strokeWidth=2).encode(
@@ -231,6 +214,8 @@ def effects() -> None:
     ).properties(height=280)
     st.altair_chart(chart, width="stretch")
     st.caption(f"Совместный тест предтрендов (k < 0): p = {ru_number(e.joint_lead_p.iloc[0], 2)}.")
+    st.subheader("Порог Kp: 4 — активная обстановка, 5 и 6 — бури G1 и G2")
+    st.dataframe(table("kp_thresholds").round(3), hide_index=True, width="stretch")
     st.subheader("MCC-категории (банк)")
     mcc = table("bank_mcc_table")
     st.write(
@@ -240,10 +225,10 @@ def effects() -> None:
 
 
 def forecast_page() -> None:
-    st.header("H3: прогноз × факт и внимание к бурям")
+    st.header("H4: прогноз × факт и внимание")
     st.markdown(
-        "Ячейки: **ожидание** — прогноз без бури, **физиология** — буря без прогноза, "
-        "**совместно** — прогноз и буря. Прогноз — вероятность Kp ≥ 4 (сумма «Active», «Minor» и «Major») в отчёте NOAA, выпущенном накануне."
+        "Ячейки: **ожидание** — прогноз без активности, **физиология** — активность без прогноза, "
+        "**совместно** — прогноз и активность. Прогноз — вероятность Kp ≥ 4 (сумма «Active», «Minor» и «Major») в отчёте NOAA, выпущенном накануне."
     )
     thr = st.select_slider("Порог прогноза P(Kp ≥ 4), %", options=[30, 40, 50], value=40)
     t = table("h3_noaa_2x2")
@@ -257,7 +242,15 @@ def forecast_page() -> None:
     wide["p: аддитивность"] = t.groupby("outcome").p_additive.first().round(3)
     st.dataframe(wide, width="stretch")
     st.subheader("Внимание (просмотры Википедии)")
+    st.markdown(
+        "Коэффициент описывает связь, а не влияние: рост вероятности в прогнозе на 10 п.п. "
+        "ассоциирован с ростом просмотров на указанное число процентов."
+    )
     st.dataframe(table("attention_response"), hide_index=True, width="stretch")
+    st.markdown("Статьи-плацебо и контрольная группа:")
+    st.dataframe(table("attention_placebo"), hide_index=True, width="stretch")
+    st.markdown("Привязка суток:")
+    st.dataframe(table("attention_timezones"), hide_index=True, width="stretch")
     left, right = st.columns(2)
     with left:
         figure("fig_attention_timeline.png")
@@ -266,9 +259,9 @@ def forecast_page() -> None:
 
 
 def segments_page() -> None:
-    st.header("H4: сегменты клиентов")
+    st.header("H4: различия между клиентами")
     st.markdown(
-        "Сегменты строятся по поведению на половине клиентов, реакция на бурю оценивается на другой."
+        "Сегменты строятся по поведению на половине клиентов, связь с активностью оценивается на другой."
     )
     st.subheader("X5 RetailHero")
     st.dataframe(table("h4_segment_profiles").round(3), hide_index=True, width="stretch")
@@ -279,68 +272,104 @@ def segments_page() -> None:
     st.dataframe(table("bank_h4_segments").round(3), hide_index=True, width="stretch")
 
 
+DATASETS = {"x5": "X5 RetailHero", "lenta": "«Лента»"}
+
+
 def uplift_page() -> None:
-    st.header("H5: uplift-таргетинг на рандомизированных экспериментах")
-    names = {"x5": "X5 RetailHero", "lenta": "«Лента»", "megafon": "МегаФон (синтетика)"}
-    available = [k for k in names if (get_paths().results / f"h5_{k}_ranking.csv").exists()]
-    key = st.radio("Эксперимент", available, format_func=names.get, horizontal=True)
+    st.header("H1–H2: кому писать и когда это окупается")
+    key = st.radio("Эксперимент", list(DATASETS), format_func=DATASETS.get, horizontal=True)
     summary = table(f"h5_{key}_summary").iloc[0]
     c = st.columns(4)
     c[0].metric("Клиентов", f"{int(summary.n):,}".replace(",", " "))
-    c[1].metric("Доля воздействия", f"{100 * summary.treated_share:.0f} %")
+    c[1].metric("Доля рассылки", percent(summary.treated_share))
     c[2].metric(
-        "Конверсия: воздействие / контроль",
-        f"{100 * summary.conv_treated:.1f} / {100 * summary.conv_control:.1f} %".replace(".", ","),
+        "Исход: рассылка / контроль",
+        f"{percent(summary.conv_treated, 1)} / {percent(summary.conv_control, 1)}",
     )
     c[3].metric("Средний эффект", f"{100 * summary.ate:+.2f} п.п.".replace(".", ","))
-    models = st.multiselect(
-        "Модели",
-        list(LEARNER_COLORS),
-        default=[m for m in LEARNER_COLORS if m != "Random"],
-        format_func=LEARNER_LABELS.get,
-    )
-    curves = table(f"h5_{key}_curves")
-    curves = curves[curves.model.isin(models)].assign(
-        model_ru=lambda d: d.model.map(LEARNER_LABELS)
-    )
-    chart = (
-        alt.Chart(curves)
-        .mark_line(strokeWidth=2)
-        .encode(
-            x=alt.X("phi:Q", title="доля охвата φ"),
-            y=alt.Y("ig_over_ate:Q", title="эффект / эффект массовой рассылки"),
-            color=alt.Color(
-                "model_ru:N",
-                title="Модель",
-                scale=alt.Scale(
-                    domain=[LEARNER_LABELS[m] for m in LEARNER_COLORS],
-                    range=list(LEARNER_COLORS.values()),
-                ),
-            ),
-            tooltip=[
-                "model_ru",
-                alt.Tooltip("phi:Q", format=".2f"),
-                alt.Tooltip("ig_over_ate:Q", format=".3f"),
-            ],
-        )
-        + alt.Chart(pd.DataFrame({"y": [1]})).mark_rule(color=MUTED).encode(y="y:Q")
-    ).properties(height=340)
-    st.altair_chart(chart, width="stretch")
-    st.subheader("Качество ранжирования")
-    st.dataframe(table(f"h5_{key}_ranking").round(4), hide_index=True, width="stretch")
-    st.subheader("Прибыль адресной рассылки против массовой (доли маржи m на клиента)")
-    st.dataframe(table(f"h5_{key}_profit_splits").round(5), hide_index=True, width="stretch")
     st.caption(
-        "gain_ci_lo, gain_ci_hi — 95 % интервал бутстрепа по клиентам; gain_p05, gain_p95 — разброс по "
-        "делениям одних и тех же клиентов, для вывода не годится."
+        "Независимый тест: модели обучены на 60 % клиентов, модель и охват выбраны на 20 %, результат "
+        "измерен на последних 20 %; пять внешних фолдов."
     )
-    st.subheader("Насколько можно верить найденной выгоде")
+    left, right = st.columns(2)
+    curves = table("nested_curves")
+    curves = curves[(curves.dataset == key) & (curves.phi >= 0.05)]
+    with left:
+        st.subheader("Доля эффекта массовой рассылки")
+        base = alt.Chart(curves).encode(x=alt.X("phi:Q", title="доля охвата φ"))
+        chart = (
+            base.mark_area(color=BLUE, opacity=0.15).encode(
+                y=alt.Y("ci_lo:Q", title="доля эффекта массовой рассылки"), y2="ci_hi:Q"
+            )
+            + base.mark_line(color=BLUE, strokeWidth=2).encode(
+                y="ig_over_ate:Q",
+                tooltip=[
+                    alt.Tooltip("phi:Q", format=".2f", title="Охват"),
+                    alt.Tooltip("ig_over_ate:Q", format=".2f", title="Доля эффекта"),
+                ],
+            )
+            + base.mark_line(color=MUTED, strokeDash=[4, 4]).encode(y="phi:Q")
+        ).properties(height=320)
+        st.altair_chart(chart, width="stretch")
+        st.caption("Пунктир — случайный выбор клиентов.")
+    cost = table("nested_cost")
+    cost = cost[cost.dataset == key]
+    with right:
+        st.subheader("Выигрыш над «всем» и «никому»")
+        base = alt.Chart(cost).encode(
+            x=alt.X("c_over_ate:Q", title="стоимость контакта, доля среднего эффекта")
+        )
+        chart = (
+            base.mark_area(color=BLUE, opacity=0.1).encode(
+                y=alt.Y("band_lo:Q", title="выигрыш, доля эффекта массовой рассылки"),
+                y2="band_hi:Q",
+            )
+            + base.mark_area(color=BLUE, opacity=0.2).encode(y="ci_lo:Q", y2="ci_hi:Q")
+            + base.mark_line(color=BLUE, strokeWidth=2).encode(
+                y="gain:Q",
+                tooltip=[
+                    alt.Tooltip("c_over_ate:Q", format=".2f", title="Стоимость"),
+                    alt.Tooltip("gain:Q", format=".3f", title="Выигрыш"),
+                    alt.Tooltip("phi:Q", format=".2f", title="Охват"),
+                ],
+            )
+            + alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=INK_2).encode(y="y:Q")
+        ).properties(height=320)
+        st.altair_chart(chart, width="stretch")
+        st.caption(
+            "Тёмная полоса — 95 % интервал в точке, светлая — одновременная для всей кривой."
+        )
+    for title, name in (
+        ("Модель и простые правила", "nested_summary"),
+        ("Пороги стоимости контакта", "nested_threshold"),
+    ):
+        st.subheader(title)
+        shown = table(name)
+        st.dataframe(shown[shown.dataset == key].round(4), hide_index=True, width="stretch")
+    st.subheader("Парные разности Qini (поправка Холма)")
+    st.dataframe(table(f"h5_{key}_paired").round(4), hide_index=True, width="stretch")
+
+
+def leak_page() -> None:
+    st.header("H3: утечка назначения и абляция методики")
     st.markdown(
-        "Если признак обновлён после рассылки, модель угадывает группу эксперимента, и ложную выгоду "
-        "находит любой способ вывода. Проверка признаков на связь с назначением её убирает."
+        "Если признак связан с назначением рассылки, модель угадывает группу эксперимента, и ложная "
+        "выгода воспроизводится даже на независимых клиентах. Проверка признаков до обучения её убирает."
     )
+    figure("summary_leak.png")
+    key = st.radio("Эксперимент", list(DATASETS), format_func=DATASETS.get, horizontal=True)
+    for title, name in (
+        ("Управляемая утечка", "leak_experiment"),
+        ("Абляция B0–B6", "nested_ablation"),
+    ):
+        st.subheader(title)
+        shown = table(name)
+        st.dataframe(shown[shown.dataset == key].round(4), hide_index=True, width="stretch")
+    st.subheader("Связаны ли признаки с назначением")
+    st.dataframe(table("lenta_balance_tests").round(4), hide_index=True, width="stretch")
+    st.dataframe(table("lenta_ate_sensitivity").round(3), hide_index=True, width="stretch")
+    st.subheader("Симуляция с нулевой выгодой")
     figure("summary_protocol.png")
-    figure("summary_rules.png")
 
 
 def power_page() -> None:
@@ -426,10 +455,11 @@ page = st.sidebar.radio("Раздел", PAGES, index=PAGES.index(requested) if r
 st.sidebar.caption("Результаты: reports/results · код: scripts/, src/geomag")
 {
     PAGES[0]: overview,
-    PAGES[1]: effects,
-    PAGES[2]: forecast_page,
-    PAGES[3]: segments_page,
-    PAGES[4]: uplift_page,
-    PAGES[5]: power_page,
-    PAGES[6]: data_page,
+    PAGES[1]: uplift_page,
+    PAGES[2]: leak_page,
+    PAGES[3]: effects,
+    PAGES[4]: forecast_page,
+    PAGES[5]: segments_page,
+    PAGES[6]: power_page,
+    PAGES[7]: data_page,
 }[page]()
