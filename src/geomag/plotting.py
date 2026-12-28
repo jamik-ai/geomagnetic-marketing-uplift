@@ -157,7 +157,7 @@ def plot_banner(ctx: pd.DataFrame, path: str | Path, threshold: float = 4.0) -> 
 
 
 def plot_forest(rows: pd.DataFrame, path: str | Path, xlabel: str) -> Path:
-    """Лес-график оценок эффекта бури с 95 % интервалами.
+    """Лес-график оценок для активных дней с 95 % интервалами.
 
     Столбцы ``rows``: group, label, est, lo, hi, p_text, mde_text. Все точки одного цвета
     (категории номинальные); названия групп — над своими строками.
@@ -216,7 +216,7 @@ def plot_forest(rows: pd.DataFrame, path: str | Path, xlabel: str) -> Path:
 
 
 def plot_event_study(events: pd.DataFrame, path: str | Path, titles: dict[str, str]) -> Path:
-    """Эффект бури в днях −3…+5 относительно дня бури: небольшие кратные панели."""
+    """Эффект в днях −3…+5 относительно активного дня: небольшие кратные панели."""
     apply_style()
     sources = list(titles)
     fig, axes = plt.subplots(1, len(sources), figsize=(2.85 * len(sources), 2.9), sharex=True)
@@ -246,7 +246,7 @@ def plot_event_study(events: pd.DataFrame, path: str | Path, titles: dict[str, s
             color=INK_2,
             va="bottom",
         )
-        ax.set_xlabel("дни относительно бури")
+        ax.set_xlabel("дни относительно активного дня")
         ax.set_xticks(range(int(d.k.min()), int(d.k.max()) + 1, 2))
         ru_ticks(ax, "y")
         ax.grid(axis="x", visible=False)
@@ -278,11 +278,11 @@ def plot_ablation(table: pd.DataFrame, path: str | Path) -> Path:
     ax.axvline(0, color=INK_2, lw=1.0, zorder=2)
     ax.set_yticks(range(len(keys)), [labels[k] for k in keys])
     ax.invert_yaxis()
-    ax.set_xlabel("эффект бури, % (оценка и 95 % интервал HAC)")
+    ax.set_xlabel("отличие активного дня, % (оценка и 95 % интервал HAC)")
     ax.grid(axis="y", visible=False)
     ru_ticks(ax, "x")
     handles = [
-        Line2D([], [], color=MUTED, lw=2.2, label="наивно: дни бурь против спокойных"),
+        Line2D([], [], color=MUTED, lw=2.2, label="наивно: активные дни против спокойных"),
         Line2D([], [], color=BLUE, lw=2.2, label="календарь, тренд, погода (спецификация 1)"),
     ]
     fig.legend(handles=handles, loc="lower center", ncol=2, bbox_to_anchor=(0.5, -0.08))
@@ -377,7 +377,7 @@ def plot_attention_timeline(
     _point(axes[1], f.index, f.values, size=4.5)
     axes[1].set_ylim(0, 100)
     axes[1].set_title(
-        "Прогноз NOAA: вероятность бури (Kp ≥ 4) на день, выпущенный накануне, %", fontsize=9
+        "Прогноз NOAA: вероятность Kp ≥ 4 на день, выпущенный накануне, %", fontsize=9
     )
     cols = list(views.columns)
     axes[2].plot(v.index, v[cols[0]], color=BLUE, lw=1.8, label="«Геомагнитная буря»")
@@ -415,12 +415,12 @@ def plot_forecast_roc(roc: pd.DataFrame, skill: pd.DataFrame, path: str | Path) 
             d.fpr, d.tpr, color=color, lw=1.8, label=f"{h} сут. вперёд (AUC {ru_number(auc[h], 3)})"
         )
     ax.set_xlabel("доля ложных тревог")
-    ax.set_ylabel("доля найденных бурь")
+    ax.set_ylabel("доля найденных активных дней")
     ax.set_aspect("equal")
     ru_ticks(ax, "x")
     ru_ticks(ax, "y")
     ax.legend(loc="lower right")
-    ax.set_title("Прогноз NOAA против фактической бури (Kp ≥ 4)", fontsize=9)
+    ax.set_title("Прогноз NOAA против фактической активности (Kp ≥ 4)", fontsize=9)
     ax.grid(axis="x", visible=False)
     return _save(fig, path)
 

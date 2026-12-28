@@ -16,7 +16,7 @@ from geomag.paths import get_paths
 
 
 def forest_rows() -> pd.DataFrame:
-    """Оценки эффекта бури (спецификация с погодой) с design-based 95 % интервалами."""
+    """Оценки для активных дней (спецификация с погодой) с design-based 95 % интервалами."""
     bank = read_table("bank_h1_h2")
     series = read_table("h1_series")
     perm = read_table("h1_perm_beta0").set_index("source")

@@ -108,7 +108,7 @@ def main() -> None:
     ax = axes[0, 0]
     ax.plot(df.index, df.hours / 1000, color=P.MUTED, lw=1.4)
     ax.plot(df.index[storm == 1], df.hours[storm == 1] / 1000, "o", color=P.BLUE, ms=6)
-    ax.set_title("Часы просмотра, тыс. в сутки (точки — бури)", loc="left")
+    ax.set_title("Часы просмотра, тыс. в сутки (точки — активные дни)", loc="left")
     ax.xaxis.set_major_formatter(P.mpl.dates.DateFormatter("%m.%Y"))
     ax.xaxis.set_major_locator(P.mpl.dates.MonthLocator(interval=2))
 
@@ -125,7 +125,7 @@ def main() -> None:
             color=color,
             ms=7,
         )
-    ax.set_title("Отклонение дня от тренда, %: бури (синий) и спокойные", loc="left")
+    ax.set_title("Отклонение дня от тренда, %: активные (синий) и спокойные", loc="left")
     ax.set_yticks([])
 
     ax = axes[1, 0]

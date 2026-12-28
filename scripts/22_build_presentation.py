@@ -350,7 +350,7 @@ def build(args) -> None:
             (f"Модель отклика: {ru(100 * x5.loc['response'].share_at_30, 0)} % — хуже случайного выбора",
              {"bullet": True}),
             (f"Правило «редкие покупатели»: {share(rare)}", {"bullet": True}),
-            (f"«Лента» после проверки признаков: {share(n['ablation'].loc[('lenta', 'B6')])}, от случайного выбора не отличается",
+            (f"«Лента» после проверки признаков: {share(n['ablation'].loc[('lenta', 'B6')])}, преимущество не доказано",
              {"bullet": True, "after": 12}),
             ("H1 подтверждена на X5, на «Ленте» надёжно не показана", {"bold": True, "size": 17, "color": ACCENT}),
         ],
@@ -453,7 +453,9 @@ def build(args) -> None:
     )  # fmt: skip
 
     # 9. geomagnetic context
-    s = content_slide(prs, RESULTS, "H4: прогноз бури связан с вниманием, но не с покупками")
+    s = content_slide(
+        prs, RESULTS, "H4: прогноз связан с вниманием, связи с покупками не обнаружено"
+    )
     picture(s, "summary_attention.png", LEFT, TOP + Inches(0.35), h=Inches(5.0))
     main = n["placebo"].loc["Геомагнитная буря"]
     control = n["placebo"].loc["Контрольная группа (среднее)"]
@@ -583,13 +585,15 @@ def build(args) -> None:
         [
             ("Kp ≥ 4 — рабочее определение дня повышенной активности; буря по шкале NOAA начинается с Kp = 5.",
              {"bullet": True}),
-            ("Связь бурь с эффектом рассылки — коэффициент при произведении «рассылка × активность в день "
+            ("Связь активности с эффектом рассылки — коэффициент при произведении «рассылка × активность в день "
              "отправки». Дат отправки в X5 и «Ленте» нет, поэтому он не оценивается.", {"bullet": True}),
         ],
         size=16,
     )  # fmt: skip
 
-    s = content_slide(prs, "Дополнительные слайды", "Наивный эффект бурь — сезонный артефакт")
+    s = content_slide(
+        prs, "Дополнительные слайды", "Наивный эффект активных дней — сезонный артефакт"
+    )
     picture(s, "summary_ablation.png", LEFT, TOP + Inches(0.35), h=Inches(5.2))
 
     # drop the template's instruction and example slides (after adding ours: dropping first
