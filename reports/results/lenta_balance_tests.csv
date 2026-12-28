@@ -1,0 +1,5 @@
+dataset,features,n_features,assignment_auc,auc_p_perm,joint_statistic,joint_df,joint_p_chi2,joint_p_perm,max_abs_z,max_abs_std_diff,n_mean_flagged,max_ks,n_ks_flagged,n_missing_flagged,propensity_p01,propensity_p99
+x5,clean,14,0.49775,0.23388,14.61736,15,0.47931,0.47761,1.91193,0.00855,0,0.00614,0,0,0.46496,0.54002
+lenta,all,193,0.55684,0.0005,10345.18542,257,0.0,0.00498,73.39291,0.20473,101,0.07952,110,33,0.25578,0.81543
+lenta,clean,191,0.50965,0.0005,561.50582,255,0.0,0.00498,9.54412,0.02662,99,0.01524,108,33,0.70726,0.79197
+lenta,audited,70,0.50539,0.0005,219.88343,89,0.0,0.00498,4.1208,0.0115,17,0.01003,33,7,0.7119,0.78904
