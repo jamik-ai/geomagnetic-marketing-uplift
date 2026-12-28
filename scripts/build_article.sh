@@ -40,12 +40,12 @@ pandoc $NAME.md -o $NAME.docx --resource-path=.
 # формулы выводятся как MathML, поэтому PDF строится через браузер
 pandoc $NAME.md -s --mathml --css style_1col.css --embed-resources \
     -o "$TMP/article_1col.html" --resource-path=.
-"$CHROME" --headless --no-sandbox --disable-gpu --no-pdf-header-footer \
+"$CHROME" --headless --no-sandbox --disable-gpu --disable-pdf-tagging --no-pdf-header-footer \
     --print-to-pdf=$NAME.pdf "file://$TMP/article_1col.html" >/dev/null 2>&1
 
 pandoc $NAME.md -s --mathml --lua-filter=wide_tables.lua --css style_2col.css --embed-resources \
     -o "$TMP/article_2col.html" --resource-path=.
-"$CHROME" --headless --no-sandbox --disable-gpu --no-pdf-header-footer \
+"$CHROME" --headless --no-sandbox --disable-gpu --disable-pdf-tagging --no-pdf-header-footer \
     --print-to-pdf=${NAME}_2col.pdf "file://$TMP/article_2col.html" >/dev/null 2>&1
 
 # LaTeX-препринт: компилируется в Overleaf (Menu -> Compiler: XeLaTeX)

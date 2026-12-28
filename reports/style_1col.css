@@ -9,3 +9,6 @@ p { text-align: justify; margin: 4pt 0 } math { font-size: 105% }
 
 /* a table caption stays with its table */
 p:has(+ table) { break-after: avoid; }
+
+/* a heading stays with the text or table caption below it */
+h1, h2, h3 { break-after: avoid; }
