@@ -2,7 +2,7 @@
 
 ![Суточный максимум Kp, 2018–2022](reports/figures/banner.png)
 
-# Методы персонализации маркетинговых коммуникаций и исследование геомагнитной активности как контекстного фактора потребительского поведения
+# Влияние геомагнитной активности и её прогноза на потребительское поведение: причинный анализ офлайн- и онлайн-потребления
 
 [![CI](https://github.com/jamik-ai/geomagnetic-marketing-uplift/actions/workflows/ci.yml/badge.svg)](https://github.com/jamik-ai/geomagnetic-marketing-uplift/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776ab)
@@ -15,6 +15,10 @@
 </div>
 
 ---
+
+**Как тема связана с персонализацией.** Влияние внешнего фактора на потребителя важно для компании, если оно меняет решение о
+рассылке: кому писать и когда. Поэтому работа состоит из двух частей: методики, которая показывает, окупается ли выбор
+адресата, и проверки того, что говорят о потребителях геомагнитная активность и её прогноз.
 
 **Цель.** Целью исследования является разработка и экспериментальная оценка методики определения экономической
 целесообразности персонализированных маркетинговых коммуникаций на основе методов оценки неоднородных эффектов воздействия
@@ -356,7 +360,7 @@ flowchart LR
 <details>
 <summary><b>English summary</b></summary>
 
-**Marketing personalisation methods and geomagnetic activity as a contextual factor of consumer behaviour.**
+**Geomagnetic activity, its forecast and consumer behaviour: a causal analysis of offline and online consumption.**
 
 **Goal.** A method that tells whether personalised mailing pays off, given the quality of the experimental data, the contact
 cost and possible external context. RQ1: when does targeting beat mass mailing? RQ2 (exploratory): do geomagnetic activity

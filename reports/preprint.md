@@ -225,7 +225,7 @@ $$G(c)=\frac{IG(\varphi^*)}{\bar\tau}-\frac{c}{\bar\tau}\varphi^*-\max\left(1-\f
 22. Krivelyova A., Robotti C. Playing the field: Geomagnetic storms and the stock market. Federal Reserve Bank of Atlanta Working Paper 2003-5b. 2003.
 23. Sims C.A. Implications of rational inattention // Journal of Monetary Economics. 2003. Vol. 50. P. 665–690.
 24. Makridakis S., Spiliotis E., Assimakopoulos V. The M5 competition: Background, organization, and implementation // International Journal of Forecasting. 2022. Vol. 38. P. 1325–1336.
-25. Захаров Е. Методы персонализации маркетинговых коммуникаций и исследование геомагнитной активности как контекстного фактора потребительского поведения. Отчёт о НИР. Университет ИТМО, 2026. https://github.com/jamik-ai/geomagnetic-marketing-uplift/blob/main/reports/article.pdf.
+25. Захаров Е. Влияние геомагнитной активности и её прогноза на потребительское поведение: причинный анализ офлайн- и онлайн-потребления. Отчёт о НИР. Университет ИТМО, 2026. https://github.com/jamik-ai/geomagnetic-marketing-uplift/blob/main/reports/article.pdf.
 26. Devriendt F., Moldovan D., Verbeke W. A literature survey and experimental evaluation of the state-of-the-art in uplift modeling // Big Data. 2018. Vol. 6, No. 1. P. 13–41.
 27. Gubela R.M., Lessmann S., Jaroszewicz S. Response transformation and profit decomposition for revenue uplift modeling // European Journal of Operational Research. 2020. Vol. 283, No. 2. P. 647–661.
 28. Baier D., Stöcker B. Profit uplift modeling for direct marketing campaigns: Approaches and applications for online shops // Journal of Business Economics. 2022. Vol. 92. P. 645–673.
